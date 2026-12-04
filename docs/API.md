@@ -1,0 +1,52 @@
+# ELIO ROOM Club — API
+
+Every call is a PostgREST RPC: `POST https://<project>.supabase.co/rest/v1/rpc/<function>` with headers
+`apikey: <publishable key>` and `Authorization: Bearer <user access token>`, body = JSON of the parameters.
+With supabase-js: `supabase.rpc('<function>', { ...params })`. Responses are JSON; errors come back with a
+short code in `message` (table at the end).
+
+Authentication: phone OTP via Supabase Auth (`signInWithOtp({ phone })`, `verifyOtp({ phone, token, type: 'sms' })`).
+Phone numbers are E.164 (`+905XXXXXXXXX`).
+
+## Public
+| Function | Params | Returns |
+|---|---|---|
+| `club_catalog` | — | `{groups:[{key,name_tr,name_en,categories:[{id,name_*,services:[{id,name_*,note_*,price,price_max,old_price}]}]}], tiers:[…], salon:{name,whatsapp,window_months}}` |
+
+## Customer (signed in)
+| Function | Params | Returns |
+|---|---|---|
+| `my_account` | — | `{status:'ready'\|'needs_profile'\|'needs_consent', profile, membership, credit, qr, gifts, appointments, visits, referral_code}`. On first login the profile with the same verified phone is claimed automatically. |
+| `complete_registration` | `p_full_name, p_birthday, p_kvkk (must be true), p_marketing` | same as `my_account` |
+| `update_my_preferences` | `p_locale ('tr'\|'en'), p_marketing` | `{ok}` |
+
+`membership` = `{spend, window_months, tier:{key,name_*,min_spend,discount_percent,benefit_*}\|null, next:{…, remaining}\|null, tiers:[…]}`
+
+## Staff (reception, admin, owner)
+| Function | Params | Notes |
+|---|---|---|
+| `staff_whoami` | — | `{id, full_name, role}` or null; links the staff row by verified phone |
+| `staff_search` | `p_q` | QR token, card code, member id (ER100123), last ≥4 phone digits, or name (Turkish-insensitive) |
+| `staff_customer` | `p_customer` | full profile for the counter |
+| `staff_create_customer` | `p_full_name, p_phone, p_birthday?` | returns existing profile if the phone exists |
+| `staff_credit_use` | `p_customer, p_amount, p_op_id (uuid), p_note?` | idempotent on `p_op_id`; never below zero |
+| `staff_credit_load` | `p_customer, p_credit, p_paid, p_op_id, p_note?` | |
+| `staff_credit_reverse` | `p_entry` | reception: own entries within 24 h |
+| `staff_gift_use` / `staff_gift_undo` | `p_gift` | undo within 24 h |
+| `staff_card_assign` | `p_customer, p_code` | retires the member's previous card |
+| `staff_card_revoke` | `p_code` | lost card |
+
+## Admin (admin, owner)
+`admin_dashboard`, `admin_customers(p_q, p_limit, p_offset)`, `admin_import(p_kind 'payments'|'appointments'|'customers', p_rows, p_filename)`,
+`admin_undo_import(p_import)`, `admin_get_settings`, `admin_save_settings(p)`, `admin_save_service(p)`, `admin_generate_cards(p_count)`,
+`admin_cards(p_batch)`, `admin_issue_gift(p_customer, p_title_tr, p_title_en, p_expires, p_kind)`, `admin_staff_list`,
+`admin_staff_save(p_phone, p_full_name, p_role, p_active)` (only owners manage admin/owner roles).
+
+Import row shapes: payments `{date:'YYYY-MM-DD', phone, service, amount, ref?}` · appointments `{datetime:'YYYY-MM-DDTHH:MM' (Istanbul), phone, service, staff, status}` · customers `{name, phone, birthday?}`.
+
+## Error codes
+`NOT_AUTHENTICATED, NOT_STAFF, FORBIDDEN, ACCOUNT_BLOCKED, NOT_A_MEMBER, KVKK_REQUIRED, NAME_REQUIRED, BIRTHDAY_INVALID,
+PHONE_INVALID, CUSTOMER_NOT_FOUND, AMOUNT_INVALID, PAID_INVALID, INSUFFICIENT_CREDIT, ENTRY_NOT_FOUND, ALREADY_REVERSED,
+GIFT_NOT_AVAILABLE, GIFT_NOT_UNDOABLE, CARD_NOT_FOUND, CARD_IN_USE, CARD_REVOKED, IMPORT_NOT_UNDOABLE,
+TIER_THRESHOLDS_DUPLICATE, TITLE_REQUIRED, COUNT_INVALID, CANNOT_CHANGE_SELF, ROLE_INVALID, SERVICE_NOT_FOUND`
+(translations: `web/assets/js/lib/errors.js`).

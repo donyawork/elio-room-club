@@ -1,0 +1,46 @@
+# ELIO ROOM Club — static hosting on Netlify. No build step: the "web" folder is served as is.
+[build]
+  publish = "web"
+  command = ""
+
+# Clean URLs for the two staff panels
+[[redirects]]
+  from = "/resepsiyon"
+  to = "/resepsiyon/"
+  status = 301
+[[redirects]]
+  from = "/yonetim"
+  to = "/yonetim/"
+  status = 301
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(self), microphone=(), geolocation=()"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://kyomldtpnvzphmhmuqeo.supabase.co wss://kyomldtpnvzphmhmuqeo.supabase.co https://cdn.jsdelivr.net; media-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+
+# Staff panels must never be indexed or cached by shared proxies
+[[headers]]
+  for = "/resepsiyon/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
+[[headers]]
+  for = "/yonetim/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
+
+# App code: revalidate on every load so a deploy reaches phones immediately
+[[headers]]
+  for = "/assets/js/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+[[headers]]
+  for = "/assets/img/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"

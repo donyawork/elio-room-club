@@ -1,0 +1,286 @@
+// ELIO ROOM Club — customer app
+import { connect } from './lib/api.js';
+import { $, $$, esc, money, day, dayParts, normPhone, prettyPhone, toast, qrSvg, busy, otpBoxes } from './lib/util.js';
+import { errorText } from './lib/errors.js';
+
+const api = connect('customer');
+const screen = $('#screen'), tabs = $('#tabs'), sheet = $('#sheet');
+const LOGO = '/assets/img/logo.jpg';
+
+const T = {
+  tr: {
+    welcome: 'Hoş geldin', welcomeSub: 'Telefon numaranla giriş yap ya da üyeliğini başlat. Şifre yok.',
+    phone: 'Cep telefonu', sendCode: 'Kod gönder', codeTitle: 'SMS kodunu gir', codeSub: '{p} numarasına 6 haneli bir kod gönderdik.',
+    verify: 'Doğrula', resendIn: 'Yeni kod {s} sn sonra', resend: 'Kodu tekrar gönder', resent: 'Yeni kod gönderildi', changeNo: 'Numarayı değiştir',
+    joinTitle: 'Kulübe katıl', joinSub: 'Kartını oluşturmak için iki bilgi yeterli.', consentTitle: 'Hoş geldin, {n}', consentSub: 'Salon kaydın bulundu. Devam etmek için onayın gerekli.',
+    name: 'Ad soyad', bday: 'Doğum günü (isteğe bağlı)', bdayNote: 'Doğum gününde sana özel bir hediye için.',
+    kvkk: 'Kişisel verilerimin işlenmesine ilişkin <a href="/kvkk.html" target="_blank" rel="noopener">Aydınlatma Metni</a>\'ni okudum.',
+    mkt: 'Kampanya ve fırsatlardan SMS ile haberdar olmak istiyorum (isteğe bağlı).', create: 'Devam et',
+    hi: 'Merhaba', member: 'Üye', tapQr: 'QR için karta dokun', spent: 'Son {w} ay harcaman', toNext: '{x} daha harcarsan {t} olursun', top: 'En üst seviyedesin',
+    perks: 'Avantajların', noPerk: 'Avantajlar {t} seviyesinde açılır.', credit: 'Kredi bakiyen', gifts: 'Hediyeler', next: 'Sıradaki randevun', none: 'Planlanmış randevun yok.',
+    home: 'Ana sayfa', appts: 'Randevular', svc: 'Hizmetler', giftsTab: 'Hediyeler',
+    book: 'WhatsApp ile randevu al', bookMsg: 'Merhaba, ELIO ROOM\'dan randevu almak istiyorum. Üye no: {id}', upcoming: 'Yaklaşan', visits: 'Geçmiş ziyaretler', noVisits: 'Henüz ziyaret kaydı yok.',
+    services: 'Hizmetler ve fiyatlar', from: '{p}\'den başlayan', nSvc: '{n} hizmet',
+    giftsTitle: 'Hediyelerin', until: 'Son gün', noGift: 'Şu an aktif hediyen yok.', refTitle: 'Arkadaşını davet et', refSub: 'Arkadaşın ilk işlemini yaptığında ikinize de hediye.', copy: 'Kopyala', copied: 'Kopyalandı',
+    showQr: 'Bu kodu resepsiyonda göster', close: 'Kapat', profile: 'Profil', since: 'Üyelik başlangıcı', lang: 'Dil', notif: 'Bildirimler',
+    remind: 'Randevu hatırlatmaları salondan SMS ile gelir.', mktShort: 'Kampanya SMS izni', saved: 'Kaydedildi', logout: 'Çıkış yap',
+    install: 'Ana ekrana ekle', installSub: 'Safari\'de Paylaş ▸ Ana Ekrana Ekle; Chrome\'da ⋮ ▸ Uygulamayı yükle.', retry: 'Tekrar dene',
+  },
+  en: {
+    welcome: 'Welcome', welcomeSub: 'Sign in with your phone number or start your membership. No password.',
+    phone: 'Mobile number', sendCode: 'Send code', codeTitle: 'Enter the SMS code', codeSub: 'We sent a 6-digit code to {p}.',
+    verify: 'Verify', resendIn: 'New code in {s}s', resend: 'Resend code', resent: 'New code sent', changeNo: 'Change number',
+    joinTitle: 'Join the club', joinSub: 'Two details and your card is ready.', consentTitle: 'Welcome, {n}', consentSub: 'We found your salon record. Please confirm to continue.',
+    name: 'Full name', bday: 'Birthday (optional)', bdayNote: 'For a gift on your birthday.',
+    kvkk: 'I have read the <a href="/kvkk.html" target="_blank" rel="noopener">privacy notice</a> on how my data is processed.',
+    mkt: 'Send me offers and campaigns by SMS (optional).', create: 'Continue',
+    hi: 'Hello', member: 'Member', tapQr: 'Tap the card for your QR', spent: 'Your spend, last {w} months', toNext: 'Spend {x} more to reach {t}', top: 'You are at the top tier',
+    perks: 'Your perks', noPerk: 'Perks unlock at {t}.', credit: 'Credit balance', gifts: 'Gifts', next: 'Next appointment', none: 'No upcoming appointment.',
+    home: 'Home', appts: 'Visits', svc: 'Services', giftsTab: 'Gifts',
+    book: 'Book on WhatsApp', bookMsg: 'Hello, I would like to book at ELIO ROOM. Member no: {id}', upcoming: 'Upcoming', visits: 'Past visits', noVisits: 'No visits yet.',
+    services: 'Services and prices', from: 'from {p}', nSvc: '{n} services',
+    giftsTitle: 'Your gifts', until: 'Until', noGift: 'No active gifts right now.', refTitle: 'Invite a friend', refSub: 'You both get a gift after their first visit.', copy: 'Copy', copied: 'Copied',
+    showQr: 'Show this code at reception', close: 'Close', profile: 'Profile', since: 'Member since', lang: 'Language', notif: 'Notifications',
+    remind: 'Appointment reminders come from the salon by SMS.', mktShort: 'Campaign SMS consent', saved: 'Saved', logout: 'Sign out',
+    install: 'Add to home screen', installSub: 'Safari: Share ▸ Add to Home Screen. Chrome: ⋮ ▸ Install app.', retry: 'Try again',
+  },
+};
+
+const state = { lang: localStorage.getItem('elio-lang') || 'tr', acct: null, catalog: null, tab: 'home', phone: null };
+const t = (k, o = {}) => (T[state.lang][k] ?? T.tr[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => o[x] ?? '');
+const L = (obj, field) => obj?.[`${field}_${state.lang}`] || obj?.[`${field}_tr`] || '';
+const fail = (e) => toast(errorText(e, state.lang), { kind: 'error' });
+
+// ------------------------------------------------------------------ boot
+async function boot() {
+  document.documentElement.lang = state.lang;
+  const session = await api.auth.session();
+  if (!session) return renderPhone();
+  await loadAccount();
+}
+
+async function loadAccount() {
+  try {
+    const [acct, catalog] = await Promise.all([api.myAccount(), state.catalog ? state.catalog : api.catalog()]);
+    state.acct = acct; state.catalog = catalog;
+    if (acct.profile?.locale && !localStorage.getItem('elio-lang')) state.lang = acct.profile.locale;
+    if (acct.status === 'needs_profile' || acct.status === 'needs_consent') return renderRegister();
+    renderApp();
+  } catch (e) {
+    if (['NOT_AUTHENTICATED', 'SESSION_EXPIRED'].includes(e.code)) { await api.auth.signOut(); return renderPhone(); }
+    screen.innerHTML = `<div class="boot"><p>${esc(errorText(e, state.lang))}</p><button class="btn" id="retry">${t('retry')}</button></div>`;
+    $('#retry').onclick = () => loadAccount();
+  }
+}
+
+// ------------------------------------------------------------------ auth
+const authHead = (small) => `<div class="auth-head${small ? ' small' : ''}"><img src="${LOGO}" alt="ELIO ROOM" class="hero-logo"><div class="mark">ELIO ROOM</div></div>`;
+
+function renderPhone() {
+  tabs.hidden = true;
+  screen.innerHTML = `${authHead(false)}
+    <form class="auth-form" id="pf" novalidate>
+      <div><h2 style="margin:0 0 4px">${t('welcome')}</h2><p class="note" style="margin:0">${t('welcomeSub')}</p></div>
+      <div><label for="ph">${t('phone')}</label><div class="tel"><span>+90</span><input id="ph" inputmode="tel" autocomplete="tel-national" placeholder="5xx xxx xx xx"></div>
+      <p class="err-text" id="pe"></p></div>
+      <button class="btn block">${t('sendCode')}</button>
+    </form>`;
+  const ph = $('#ph'); ph.focus();
+  if (state.phone) ph.value = state.phone.replace('+90', '');
+  $('#pf').onsubmit = (e) => {
+    e.preventDefault();
+    const p = normPhone(ph.value);
+    if (!p) { $('#pe').textContent = errorText({ code: 'PHONE_INVALID' }, state.lang); return; }
+    busy(e.submitter || $('#pf button'), async () => {
+      try { await api.auth.sendCode(p); state.phone = p; renderCode(); } catch (err) { $('#pe').textContent = errorText(err, state.lang); }
+    });
+  };
+}
+
+function renderCode() {
+  let left = 60;
+  screen.innerHTML = `${authHead(true)}
+    <form class="auth-form" id="cf">
+      <button type="button" class="link" id="chg">← ${t('changeNo')}</button>
+      <div><h2 style="margin:0 0 4px">${t('codeTitle')}</h2><p class="note" style="margin:0">${esc(t('codeSub', { p: prettyPhone(state.phone) }))}</p></div>
+      <div class="otp" id="otp"></div><p class="err-text" id="ce"></p>
+      <button class="btn block" id="vb">${t('verify')}</button>
+      <p class="note" id="rs" style="text-align:center;margin:0"></p>
+    </form>`;
+  const submit = (code) => busy($('#vb'), async () => {
+    try { await api.auth.verify(state.phone, code); clearInterval(timer); await loadAccount(); }
+    catch (err) { $('#ce').textContent = errorText(err, state.lang); boxes.clear(); }
+  });
+  const boxes = otpBoxes($('#otp'), submit);
+  $('#cf').onsubmit = (e) => { e.preventDefault(); const code = $$('#otp input').map((b) => b.value).join(''); if (code.length === 6) submit(code); };
+  $('#chg').onclick = () => { clearInterval(timer); renderPhone(); };
+  const tick = () => {
+    const rs = $('#rs'); if (!rs) return clearInterval(timer);
+    if (left > 0) { rs.textContent = t('resendIn', { s: left-- }); return; }
+    rs.innerHTML = `<button type="button" class="link" id="rsb">${t('resend')}</button>`;
+    $('#rsb').onclick = async () => { try { await api.auth.sendCode(state.phone); toast(t('resent')); left = 60; } catch (err) { fail(err); } };
+  };
+  const timer = setInterval(tick, 1000); tick();
+}
+
+function renderRegister() {
+  tabs.hidden = true;
+  const isNew = state.acct.status === 'needs_profile';
+  const name = state.acct.profile?.full_name?.split(' ')[0] || '';
+  screen.innerHTML = `${authHead(true)}
+    <form class="auth-form" id="rf" novalidate>
+      <div><h2 style="margin:0 0 4px">${isNew ? t('joinTitle') : esc(t('consentTitle', { n: name }))}</h2><p class="note" style="margin:0">${isNew ? t('joinSub') : t('consentSub')}</p></div>
+      ${isNew ? `<div><label for="fn">${t('name')}</label><input id="fn" autocomplete="name" required></div>` : ''}
+      ${!state.acct.profile?.birthday ? `<div><label for="fb">${t('bday')}</label><input id="fb" type="date" max="${new Date().toISOString().slice(0, 10)}"><p class="note" style="margin:4px 0 0">${t('bdayNote')}</p></div>` : ''}
+      <label class="check"><input type="checkbox" id="fk"><span>${t('kvkk')}</span></label>
+      <label class="check"><input type="checkbox" id="fi"><span>${t('mkt')}</span></label>
+      <p class="err-text" id="re"></p>
+      <button class="btn block gold">${t('create')}</button>
+    </form>`;
+  $('#rf').onsubmit = (e) => {
+    e.preventDefault();
+    const nameVal = $('#fn')?.value.trim();
+    if (isNew && (!nameVal || nameVal.length < 2)) { $('#re').textContent = errorText({ code: 'NAME_REQUIRED' }, state.lang); return; }
+    if (!$('#fk').checked) { $('#re').textContent = errorText({ code: 'KVKK_REQUIRED' }, state.lang); return; }
+    busy($('#rf .btn'), async () => {
+      try {
+        state.acct = await api.register({ name: nameVal, birthday: $('#fb')?.value, kvkk: true, marketing: $('#fi').checked });
+        renderApp();
+      } catch (err) { $('#re').textContent = errorText(err, state.lang); }
+    });
+  };
+}
+
+// ------------------------------------------------------------------ app
+const ICONS = {
+  home: '<path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/>',
+  appts: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  svc: '<path d="M5 4h14M5 9h14M5 14h9M5 19h6"/>',
+  gifts: '<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9c-2-5-7-4-5 0M12 9c2-5 7-4 5 0"/>',
+};
+
+function renderApp() {
+  tabs.hidden = false;
+  tabs.innerHTML = [['home', 'home'], ['appts', 'appts'], ['svc', 'svc'], ['gifts', 'giftsTab']].map(([k, label]) =>
+    `<button data-tab="${k}" ${state.tab === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>${t(label)}</button>`).join('');
+  ({ home: viewHome, appts: viewAppts, svc: viewServices, gifts: viewGifts })[state.tab]();
+  window.scrollTo(0, 0);
+}
+tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { state.tab = b.dataset.tab; renderApp(); } });
+
+const tierKey = () => state.acct.membership?.tier?.key || 'NONE';
+function cardHtml() {
+  const a = state.acct, tier = a.membership.tier;
+  return `<button class="mcard tier-${tierKey()}" id="mc" aria-label="${t('tapQr')}">
+    <div class="row" style="justify-content:space-between"><span class="w"><img src="${LOGO}" alt="">ELIO ROOM</span><span class="t">${esc((tier ? L(tier, 'name') : t('member')).toUpperCase())}</span></div>
+    <div><div class="n">${esc(a.profile.full_name)}</div><div class="id">${esc(a.profile.member_id)}</div></div></button>`;
+}
+
+function viewHome() {
+  const a = state.acct, m = a.membership, tiers = m.tiers, max = tiers.at(-1)?.min_spend || 1;
+  const pct = Math.min(100, (m.spend / max) * 100);
+  const first = a.profile.full_name.split(' ')[0];
+  const ap = a.appointments[0];
+  screen.innerHTML = `
+    <div class="top"><span class="note">${t('hi')}, ${esc(first)}</span><button class="avatar" id="pfb" aria-label="${t('profile')}">${esc(first[0] || '?')}</button></div>
+    ${cardHtml()}<p class="note tap-hint">${t('tapQr')}</p>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><span class="note">${t('spent', { w: m.window_months })}</span><span class="price">${money(m.spend)}</span></div>
+      <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${m.spend}"><i style="width:${pct}%"></i></div>
+      <div class="ticks">${tiers.map((r) => `<span style="left:${(r.min_spend / max) * 100}%">${esc(L(r, 'name'))}</span>`).join('')}</div>
+      <p class="goal">${m.next ? esc(t('toNext', { x: money(m.next.remaining), t: L(m.next, 'name') })) : t('top')}</p>
+    </div>
+    <div class="card" style="margin-top:12px"><h3>${t('perks')}</h3><p class="note" style="margin:0">${m.tier ? esc(L(m.tier, 'benefit')) : esc(t('noPerk', { t: L(tiers[0], 'name') }))}</p></div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="card"><span class="note">${t('credit')}</span><div class="price big-num">${money(a.credit)}</div></div>
+      <button class="card" style="border:0;text-align:start" data-go="gifts"><span class="note">${t('gifts')}</span><div class="price big-num">${a.gifts.length}</div></button>
+    </div>
+    <div class="card" style="margin-top:12px"><h3>${t('next')}</h3>${ap ? apptRow(ap, 'light') : `<p class="note" style="margin:0">${t('none')}</p>`}</div>`;
+  $('#mc').onclick = openQr; $('#pfb').onclick = openProfile;
+  $('[data-go]').onclick = () => { state.tab = 'gifts'; renderApp(); };
+}
+
+function apptRow(a, cls = '') {
+  const p = dayParts(a.starts_at, state.lang);
+  return `<div class="li ${cls === 'light' ? 'card light' : ''}" style="${cls === 'light' ? 'padding:12px 14px' : ''}"><div class="d">${esc(p.d)}<small>${esc(p.m)}</small></div>
+    <div class="grow"><b>${esc(a.service || '—')}</b><div class="note">${esc(p.w)} · ${esc(p.t)}${a.staff ? ' · ' + esc(a.staff) : ''}</div></div></div>`;
+}
+
+function viewAppts() {
+  const a = state.acct, wa = state.catalog?.salon?.whatsapp;
+  const link = wa ? `https://wa.me/${wa.replace(/\D/g, '')}?text=${encodeURIComponent(t('bookMsg', { id: a.profile.member_id }))}` : null;
+  screen.innerHTML = `<h2>${t('appts')}</h2>
+    ${link ? `<a class="btn gold block" href="${esc(link)}" target="_blank" rel="noopener" style="margin-bottom:16px">${t('book')}</a>` : ''}
+    <h3>${t('upcoming')}</h3><div class="list">${a.appointments.map((x) => apptRow(x)).join('') || `<p class="empty card">${t('none')}</p>`}</div>
+    <h3 style="margin-top:20px">${t('visits')}</h3><div class="list">${a.visits.map((v) =>
+      `<div class="li"><div class="grow"><b>${esc(v.service || '—')}</b><div class="note">${esc(day(v.date, state.lang))}</div></div><span class="price">${money(v.amount)}</span></div>`).join('') || `<p class="empty card">${t('noVisits')}</p>`}</div>`;
+}
+
+function viewServices() {
+  const groups = state.catalog?.groups || [];
+  const price = (s) => s.price_max ? `${money(s.price, { noSymbol: true })} – ${money(s.price_max)}` : money(s.price);
+  screen.innerHTML = `<h2>${t('services')}</h2>${groups.map((g) => `<p class="grp">${esc(L(g, 'name'))}</p>${g.categories.map((c) => {
+      const lo = Math.min(...c.services.map((s) => s.price));
+      return `<details class="acc" name="svc"><summary><span class="grow"><b>${esc(L(c, 'name'))}</b><span class="note">${esc(t('nSvc', { n: c.services.length }))} · ${esc(t('from', { p: money(lo) }))}</span></span>
+        <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+        <div class="body">${c.services.map((s) => `<div class="sr"><span class="grow">${esc(L(s, 'name'))}${L(s, 'note') ? ` <span class="note">· ${esc(L(s, 'note'))}</span>` : ''}</span>
+          ${s.old_price ? `<s class="note">${money(s.old_price)}</s>` : ''}<span class="price">${price(s)}</span></div>`).join('')}</div></details>`;
+    }).join('')}`).join('')}`;
+}
+
+function viewGifts() {
+  const a = state.acct;
+  screen.innerHTML = `<h2>${t('giftsTitle')}</h2>
+    <div class="list">${a.gifts.map((g) => `<div class="li"><div class="grow"><b>${esc(L(g, 'title'))}</b>${g.expires_on ? `<div class="note">${t('until')}: ${esc(day(g.expires_on, state.lang))}</div>` : ''}</div></div>`).join('') || `<p class="empty card">${t('noGift')}</p>`}</div>
+    <div class="card" style="margin-top:18px"><h3>${t('refTitle')}</h3><p class="note">${t('refSub')}</p>
+      <div class="row"><b class="grow" style="font-size:20px;letter-spacing:.06em">${esc(a.referral_code)}</b><button class="btn sm" id="cpr">${t('copy')}</button></div></div>`;
+  $('#cpr').onclick = () => navigator.clipboard?.writeText(a.referral_code).then(() => toast(t('copied')), () => {});
+}
+
+// ------------------------------------------------------------------ sheets
+function openSheet(html) {
+  sheet.innerHTML = `<div class="sheet-inner">${html}</div>`; sheet.hidden = false;
+  const close = () => { sheet.hidden = true; sheet.innerHTML = ''; document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  $$('[data-close]', sheet).forEach((b) => (b.onclick = close));
+  return close;
+}
+
+async function openQr() {
+  openSheet(`${cardHtml()}<div class="qrbox" id="qr"><div class="skeleton" style="width:100%;aspect-ratio:1"></div></div>
+    <p style="text-align:center;font-weight:700;margin:0">${t('showQr')}</p><p class="note" style="text-align:center">${esc(state.acct.qr)}</p>
+    <button class="btn ghost block" data-close>${t('close')}</button>`);
+  $('#qr').innerHTML = await qrSvg(state.acct.qr);
+  try { await navigator.wakeLock?.request('screen'); } catch { /* optional */ }
+}
+
+function openProfile() {
+  const p = state.acct.profile;
+  openSheet(`<div class="row" style="justify-content:space-between;margin-bottom:16px"><h2 style="margin:0">${t('profile')}</h2><button class="btn ghost sm" data-close>${t('close')}</button></div>
+    <div class="card"><div style="font-size:22px;font-weight:800">${esc(p.full_name)}</div>
+      <div class="note">${esc(p.member_id)} · ${esc(prettyPhone(p.phone))}</div>
+      <div class="note">${t('since')}: ${esc(day(p.member_since, state.lang))}${p.birthday ? ' · ' + esc(day(p.birthday, state.lang, { day: 'numeric', month: 'long' })) : ''}</div></div>
+    <div class="card" style="margin-top:12px"><h3>${t('lang')}</h3><div class="seg" id="lg">
+      <button data-l="tr" aria-pressed="${state.lang === 'tr'}">Türkçe</button><button data-l="en" aria-pressed="${state.lang === 'en'}">English</button></div></div>
+    <div class="card" style="margin-top:12px"><h3>${t('notif')}</h3><p class="note" style="margin:0 0 10px">${t('remind')}</p>
+      <label class="check"><input type="checkbox" id="mk" ${p.marketing_sms ? 'checked' : ''}><span>${t('mktShort')}</span></label></div>
+    <div class="card" style="margin-top:12px"><div class="install"><img src="/assets/img/icon-192.png" alt=""><div><b>${t('install')}</b><div class="note">${t('installSub')}</div></div></div></div>
+    <button class="btn ghost block" id="lo" style="margin-top:16px">${t('logout')}</button>`);
+  $('#lg').onclick = async (e) => {
+    const b = e.target.closest('[data-l]'); if (!b) return;
+    state.lang = b.dataset.l; localStorage.setItem('elio-lang', state.lang); document.documentElement.lang = state.lang;
+    api.setPreferences({ locale: state.lang }).catch(() => {});
+    sheet.hidden = true; renderApp(); openProfile();
+  };
+  $('#mk').onchange = async (e) => {
+    try { await api.setPreferences({ marketing: e.target.checked }); state.acct.profile.marketing_sms = e.target.checked; toast(t('saved')); }
+    catch (err) { e.target.checked = !e.target.checked; fail(err); }
+  };
+  $('#lo').onclick = async () => { await api.auth.signOut(); state.acct = null; state.tab = 'home'; sheet.hidden = true; renderPhone(); };
+}
+
+// Refresh when the app comes back to the foreground (e.g. after a visit was imported)
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.acct?.status === 'ready' && sheet.hidden) loadAccount(); });
+
+boot();

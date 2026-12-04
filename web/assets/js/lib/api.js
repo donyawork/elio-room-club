@@ -1,0 +1,74 @@
+// Thin client for the ELIO ROOM Club API. All business rules live in the database
+// (see supabase/migrations); this file only calls them. A native app calls the same RPCs.
+import { SUPABASE_URL, SUPABASE_KEY, LIB } from '../config.js';
+
+const { createClient } = await import(LIB.supabase);
+
+export class ApiError extends Error {
+  constructor(code, detail) { super(code); this.code = code; this.detail = detail; }
+}
+
+// Each app keeps its own session so a staff login never mixes with a customer login.
+export function connect(app) {
+  const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { storageKey: `elio-${app}`, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+  });
+
+  async function rpc(name, args = {}) {
+    const { data, error } = await sb.rpc(name, args);
+    if (error) {
+      const code = /^[A-Z_]+$/.test(error.message) ? error.message : (error.code === 'PGRST301' ? 'SESSION_EXPIRED' : 'SERVER_ERROR');
+      throw new ApiError(code, error.message);
+    }
+    return data;
+  }
+
+  const auth = {
+    session: async () => (await sb.auth.getSession()).data.session,
+    onChange: (fn) => sb.auth.onAuthStateChange((_e, s) => fn(s)),
+    sendCode: async (phone) => {
+      const { error } = await sb.auth.signInWithOtp({ phone });
+      if (error) throw new ApiError(error.status === 429 ? 'TOO_MANY_REQUESTS' : 'SMS_FAILED', error.message);
+    },
+    verify: async (phone, token) => {
+      const { error } = await sb.auth.verifyOtp({ phone, token, type: 'sms' });
+      if (error) throw new ApiError('CODE_INVALID', error.message);
+    },
+    signOut: () => sb.auth.signOut(),
+  };
+
+  return {
+    auth,
+    // public
+    catalog: () => rpc('club_catalog'),
+    // customer
+    myAccount: () => rpc('my_account'),
+    register: (p) => rpc('complete_registration', { p_full_name: p.name ?? null, p_birthday: p.birthday || null, p_kvkk: !!p.kvkk, p_marketing: !!p.marketing }),
+    setPreferences: (p) => rpc('update_my_preferences', { p_locale: p.locale ?? null, p_marketing: p.marketing ?? null }),
+    // staff
+    whoami: () => rpc('staff_whoami'),
+    search: (q) => rpc('staff_search', { p_q: q }),
+    customer: (id) => rpc('staff_customer', { p_customer: id }),
+    createCustomer: (name, phone, birthday) => rpc('staff_create_customer', { p_full_name: name, p_phone: phone, p_birthday: birthday || null }),
+    useCredit: (id, amount, note) => rpc('staff_credit_use', { p_customer: id, p_amount: amount, p_op_id: crypto.randomUUID(), p_note: note || null }),
+    loadCredit: (id, credit, paid, note) => rpc('staff_credit_load', { p_customer: id, p_credit: credit, p_paid: paid ?? null, p_op_id: crypto.randomUUID(), p_note: note || null }),
+    reverseCredit: (entryId) => rpc('staff_credit_reverse', { p_entry: entryId }),
+    useGift: (id) => rpc('staff_gift_use', { p_gift: id }),
+    undoGift: (id) => rpc('staff_gift_undo', { p_gift: id }),
+    assignCard: (id, code) => rpc('staff_card_assign', { p_customer: id, p_code: code }),
+    revokeCard: (code) => rpc('staff_card_revoke', { p_code: code }),
+    // admin
+    dashboard: () => rpc('admin_dashboard'),
+    customers: (q, limit = 50, offset = 0) => rpc('admin_customers', { p_q: q || null, p_limit: limit, p_offset: offset }),
+    importRows: (kind, rows, filename) => rpc('admin_import', { p_kind: kind, p_rows: rows, p_filename: filename || null }),
+    undoImport: (id) => rpc('admin_undo_import', { p_import: id }),
+    getSettings: () => rpc('admin_get_settings'),
+    saveSettings: (p) => rpc('admin_save_settings', { p }),
+    saveService: (p) => rpc('admin_save_service', { p }),
+    generateCards: (n) => rpc('admin_generate_cards', { p_count: n }),
+    cards: (batch) => rpc('admin_cards', { p_batch: batch ?? null }),
+    issueGift: (id, tr, en, expires, kind) => rpc('admin_issue_gift', { p_customer: id, p_title_tr: tr, p_title_en: en || null, p_expires: expires || null, p_kind: kind || 'manual' }),
+    staffList: () => rpc('admin_staff_list'),
+    saveStaff: (phone, name, role, active) => rpc('admin_staff_save', { p_phone: phone, p_full_name: name, p_role: role, p_active: active }),
+  };
+}
