@@ -71,7 +71,8 @@ async function boot() {
 
 async function loadAccount() {
   try {
-    const [acct, catalog] = await Promise.all([api.myAccount(), state.catalog ? state.catalog : api.catalog()]);
+    // prices are fetched fresh every time so a change in the admin panel shows at once
+    const [acct, catalog] = await Promise.all([api.myAccount(), api.catalog().catch(() => state.catalog)]);
     state.acct = acct; state.catalog = catalog;
     if (acct.profile?.locale && !localStorage.getItem('elio-lang')) state.lang = acct.profile.locale;
     if (acct.status === 'needs_profile' || acct.status === 'needs_consent') return renderRegister();
@@ -188,7 +189,11 @@ function renderApp() {
   ({ home: viewHome, appts: viewAppts, svc: viewServices, gifts: viewGifts })[state.tab]();
   window.scrollTo(0, 0);
 }
-tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { state.tab = b.dataset.tab; renderApp(); } });
+tabs.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  state.tab = b.dataset.tab; renderApp();
+  if (state.tab === 'svc') { try { state.catalog = await api.catalog(); if (state.tab === 'svc') viewServices(); } catch { /* keep the list already shown */ } }
+});
 
 // true when this year's birthday is still ahead (gift arrives a few days early)
 const bdayAhead = (b) => { if (!b) return false; const n = new Date(), [, m, d] = b.split('-').map(Number);
