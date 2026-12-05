@@ -19,7 +19,8 @@
 html, body { margin: 0; }
 body { background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font); -webkit-font-smoothing: antialiased; overflow-x: clip; }
 button, input, select, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; }
+button, summary, select, label:has(input[type=checkbox]), label:has(input[type=radio]), input[type=checkbox], input[type=radio], [role=button], [data-open] { cursor: pointer; }
+summary { user-select: none; -webkit-user-select: none; }
 :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 [hidden] { display: none !important; }
 h1 { font-size: clamp(26px, 4vw, 34px); line-height: 1.1; margin: 0 0 6px; letter-spacing: -.01em; }
@@ -30,13 +31,14 @@ h3 { font-size: 16px; margin: 0 0 8px; }
 .err-text { color: var(--err); font-size: 13px; font-weight: 600; min-height: 1.2em; margin: 6px 0 0; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .grow { flex: 1; }
+.row > input, .row > select { flex: 1 1 120px; width: auto; }
 .stack { display: grid; gap: 12px; }
 .card { background: var(--panel); border-radius: var(--radius); padding: 18px; }
 .card.light { background: var(--panel-2); }
 .price, .num { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
 .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--acc-soft); color: var(--acc); white-space: nowrap; }
 
-.btn { border: 0; border-radius: 12px; padding: 12px 18px; min-height: 46px; font-weight: 700; background: var(--ink); color: var(--bg); display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; white-space: nowrap; }
+.btn { border: 0; border-radius: 12px; padding: 12px 18px; min-height: 46px; font-weight: 700; background: var(--ink); color: var(--bg); display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; white-space: nowrap; flex-shrink: 0; }
 .btn.gold { background: var(--gold); color: #fff; }
 .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
 .btn.sm { padding: 8px 12px; min-height: 38px; font-size: 14px; }
