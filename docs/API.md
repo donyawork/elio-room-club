@@ -50,3 +50,18 @@ PHONE_INVALID, CUSTOMER_NOT_FOUND, AMOUNT_INVALID, PAID_INVALID, INSUFFICIENT_CR
 GIFT_NOT_AVAILABLE, GIFT_NOT_UNDOABLE, CARD_NOT_FOUND, CARD_IN_USE, CARD_REVOKED, IMPORT_NOT_UNDOABLE,
 TIER_THRESHOLDS_DUPLICATE, TITLE_REQUIRED, COUNT_INVALID, CANNOT_CHANGE_SELF, ROLE_INVALID, SERVICE_NOT_FOUND`
 (translations: `web/assets/js/lib/errors.js`).
+
+## Added 2026-12-05: birthday gifts, refer-a-friend, reports
+
+| RPC | Who | Notes |
+|---|---|---|
+| `complete_registration(p_full_name, p_birthday, p_kvkk, p_marketing, p_ref)` | customer | `p_ref` = inviter's member ID (e.g. `ER100123`). Error `REFERRAL_INVALID`. The 4-argument form still works. |
+| `referral_lookup(p_code)` | anyone | `{valid, first_name, welcome_tr, welcome_en}` for the sign-up screen. |
+| `my_account()` | customer | now also returns `referral: {enabled, code, invited, rewarded, gift_*, welcome_*}`; issues the birthday gift when due. |
+| `staff_customer(id)` | staff | now also returns `profile.referred_by` and `referrals` (count). |
+| `admin_reports(p_months)` | admin | monthly revenue/visits/new members/app joins/credit, member health, tiers, top services, gifts, referrals. |
+| `admin_dashboard()` | admin | also runs the daily birthday sweep, settles referrals, returns `birthdays` (next 14 days). |
+
+Rules: a birthday gift is issued once per year, `birthday_days_before` days early and valid `birthday_valid_days` after the birthday.
+A referral counts only for a brand-new profile with no earlier payments; both sides get a gift once the friend's imported spend reaches `referral_min_spend`.
+Invite links: `https://<site>/?ref=ER100123`.

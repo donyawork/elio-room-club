@@ -13,8 +13,8 @@ const TIER_NAME = { NONE: 'Üye', BRONZE: 'Bronze', SILVER: 'Silver', GOLD: 'Gol
 const me = await requireStaff(api, root, { title: 'Yönetim girişi', minRole: 'admin' });
 
 const PAGES = [
-  ['ozet', 'Özet', pageDashboard], ['iceaktar', 'Dr Clinic içe aktar', pageImport], ['musteriler', 'Müşteriler', pageCustomers],
-  ['hizmetler', 'Hizmetler', pageServices], ['kurallar', 'Seviye kuralları', pageRules], ['kartlar', 'Kartlar', pageCards], ['personel', 'Personel', pageStaff],
+  ['ozet', 'Özet', pageDashboard], ['raporlar', 'Raporlar', pageReports], ['iceaktar', 'Dr Clinic içe aktar', pageImport], ['musteriler', 'Müşteriler', pageCustomers],
+  ['hizmetler', 'Hizmetler', pageServices], ['kurallar', 'Kurallar', pageRules], ['kartlar', 'Kartlar', pageCards], ['personel', 'Personel', pageStaff],
 ];
 root.innerHTML = `${staffHeader(me, api, 'Yönetim')}<div class="wrap"><nav class="navtabs" id="nav">${PAGES.map(([k, l]) => `<a href="#${k}" data-k="${k}">${l}</a>`).join('')}</nav><section id="page"></section></div>`;
 bindLogout(api);
@@ -42,11 +42,76 @@ async function pageDashboard() {
         <span class="b dot tier-${x.key}" style="width:${(x.count / max) * 100}%;border-radius:6px"></span><span class="num" style="text-align:end">${x.count}</span></div>`).join('')}</div>
         <p class="note">Son 12 ay üye harcaması: <b>${money(d.spend_window)}</b>${d.unmatched_payments ? ` · Üye olmayan numaralardan ${d.unmatched_payments} ödeme bekliyor (o kişi üye olunca otomatik bağlanır).` : ''}</p></div>
       <div class="card"><h2>Seviye atlamaya yakın</h2>${listPeople(d.near_upgrade, (x) => `${esc(x.next)} için ${money(x.remaining)}`)}
-        <h2 style="margin-top:18px">Uzun süredir gelmeyen</h2>${listPeople(d.idle, (x) => `son ziyaret ${esc(day(x.last_visit))}`)}</div>
+        <h2 style="margin-top:18px">Uzun süredir gelmeyen</h2>${listPeople(d.idle, (x) => `son ziyaret ${esc(day(x.last_visit))}`)}
+        <h2 style="margin-top:18px">Yaklaşan doğum günleri</h2>${listPeople(d.birthdays || [], (x) => esc(day(x.date, 'tr', { day: 'numeric', month: 'long' })))}</div>
     </div>`;
 }
 const listPeople = (arr, sub) => arr.length ? `<div class="list">${arr.map((x) => `<a class="li" style="text-decoration:none;color:inherit" href="#musteriler" data-open="${esc(x.id)}"><span class="grow"><b>${esc(x.full_name)}</b></span><span class="note">${sub(x)}</span></a>`).join('')}</div>` : '<p class="note">Yok.</p>';
 document.addEventListener('click', (e) => { const a = e.target.closest('[data-open]'); if (a) sessionStorage.setItem('elio-open', a.dataset.open); });
+
+// ----------------------------------------------------------------- reports
+const MONTHS_TR = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+const monthLabel = (iso) => { const [y, m] = iso.split('-'); return `${MONTHS_TR[Number(m) - 1]} ${y.slice(2)}`; };
+const compact = (n) => n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} Mn` : n >= 1e3 ? `${Math.round(n / 1e3)} B` : String(Math.round(n));
+
+// Hand-drawn SVG column chart: one series, labels under each bar, value on hover/title
+function columns(data, { value, fmt = (v) => v, height = 180, tone = 'acc' }) {
+  const max = Math.max(1, ...data.map(value)), w = 100 / data.length;
+  return `<svg class="chart" viewBox="0 0 100 ${height / 3}" preserveAspectRatio="none" role="img" aria-label="aylık grafik">
+    ${data.map((d, i) => { const h = (value(d) / max) * (height / 3 - 2); return `<rect x="${i * w + w * 0.18}" y="${height / 3 - h}" width="${w * 0.64}" height="${Math.max(h, value(d) ? 0.6 : 0)}" rx="0.6" class="bar-${tone}"><title>${esc(monthLabel(d.month))}: ${esc(fmt(value(d)))}</title></rect>`; }).join('')}
+  </svg><div class="chart-x" style="grid-template-columns:repeat(${data.length},1fr)">${data.map((d) => `<span>${esc(monthLabel(d.month).split(' ')[0])}</span>`).join('')}</div>`;
+}
+
+async function pageReports() {
+  const months = Number(sessionStorage.getItem('elio-rep-months') || 12);
+  const r = await api.reports(months);
+  const mo = r.monthly, sum = (k) => mo.reduce((a, x) => a + Number(x[k] || 0), 0);
+  const revenue = sum('revenue'), visits = sum('visits'), avg = visits ? revenue / visits : 0;
+  const m = r.members, pct = (a, b) => b ? `%${Math.round((a / b) * 100)}` : '—';
+  const tierTotal = r.tiers.reduce((a, t) => a + Number(t.spend), 0);
+  const GIFT = { birthday: 'Doğum günü', referral: 'Arkadaş daveti', tier: 'Seviye', campaign: 'Kampanya', manual: 'Genel' };
+  page.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h1>Raporlar</h1>
+      <p class="note" style="margin:0">${esc(day(r.from))} – bugün · Dr Clinic'ten içe aktarılan ödemelere göre</p></div>
+      <div class="row"><div class="seg" id="per">${[3, 6, 12, 24].map((n) => `<button data-m="${n}" aria-pressed="${n === months}">${n} ay</button>`).join('')}</div>
+      <button class="btn ghost sm" id="csv">CSV indir</button></div></div>
+    <div class="kpis" style="margin-top:16px">${[['Ciro', money(revenue)], ['Ziyaret', visits], ['Ortalama işlem', money(avg)], ['Yeni üye', sum('new_members')], ['Uygulamaya katılan', sum('app_joins')], ['Kullanılmamış kredi', money(r.credit.outstanding)]]
+      .map(([k, v]) => `<div class="card kpi"><span class="note">${k}</span><b>${v}</b></div>`).join('')}</div>
+    <div class="grid2">
+      <div class="card"><h2>Aylık ciro</h2>${columns(mo, { value: (x) => Number(x.revenue), fmt: money })}
+        <p class="note">En yüksek ay: ${(() => { const b = [...mo].sort((a, c) => c.revenue - a.revenue)[0]; return b && b.revenue ? `${esc(monthLabel(b.month))} · ${money(b.revenue)}` : '—'; })()}</p></div>
+      <div class="card"><h2>Aylık yeni üye</h2>${columns(mo, { value: (x) => Number(x.new_members), tone: 'ink' })}
+        <p class="note">Aynı dönemde ${sum('app_joins')} kişi uygulamaya giriş yaptı.</p></div>
+    </div>
+    <div class="grid2" style="margin-top:16px">
+      <div class="card"><h2>Üye sağlığı</h2><table><tbody>
+        ${[['Toplam üye', m.total, ''], ['Uygulamayı kullanan', m.with_app, pct(m.with_app, m.total)], ['Kampanya SMS izni veren', m.marketing_ok, pct(m.marketing_ok, m.total)],
+           ['Son 90 günde gelen', m.active_90, pct(m.active_90, m.total)], ['En az 2 kez gelen', m.repeat, pct(m.repeat, m.total)],
+           ['Uzun süredir gelmeyen', m.idle, pct(m.idle, m.total)], ['Hiç ödeme kaydı olmayan', m.never_visited, pct(m.never_visited, m.total)]]
+          .map(([k, v, p]) => `<tr><td>${k}</td><td class="r num">${v}</td><td class="r note">${p}</td></tr>`).join('')}</tbody></table></div>
+      <div class="card"><h2>Seviyeler</h2><table><thead><tr><th>Seviye</th><th class="r">Üye</th><th class="r">Harcama (dönem)</th><th class="r">Pay</th></tr></thead><tbody>
+        ${r.tiers.map((t) => `<tr><td><span class="dot tier-${esc(t.key)}"></span> ${esc(t.name)}</td><td class="r num">${t.count}</td><td class="r num">${money(t.spend)}</td><td class="r note">${pct(Number(t.spend), tierTotal)}</td></tr>`).join('')}</tbody></table>
+        <p class="note">Seviye, son ${esc(r.months)} aya değil kurallardaki hesap dönemine göre hesaplanır.</p></div>
+    </div>
+    <div class="grid2" style="margin-top:16px">
+      <div class="card"><h2>En çok ciro yapan hizmetler</h2>${r.top_services.length ? `<table><thead><tr><th>Hizmet</th><th class="r">Adet</th><th class="r">Ciro</th></tr></thead><tbody>
+        ${r.top_services.map((x) => `<tr><td>${esc(x.service)}</td><td class="r num">${x.count}</td><td class="r num">${money(x.revenue)}</td></tr>`).join('')}</tbody></table>` : '<p class="note">Bu dönemde ödeme kaydı yok.</p>'}</div>
+      <div class="card"><h2>Hediyeler</h2>${r.gifts.length ? `<table><thead><tr><th>Tür</th><th class="r">Verilen</th><th class="r">Kullanılan</th><th class="r">Oran</th></tr></thead><tbody>
+        ${r.gifts.map((g) => `<tr><td>${GIFT[g.kind] || g.kind}</td><td class="r num">${g.issued}</td><td class="r num">${g.used}</td><td class="r note">${pct(g.used, g.issued)}</td></tr>`).join('')}</tbody></table>` : '<p class="note">Bu dönemde hediye verilmedi.</p>'}
+        <h2 style="margin-top:18px">Arkadaş daveti</h2>
+        <p style="margin:0">${r.referrals.joined} kişi davetle üye oldu · ${r.referrals.rewarded} davet tamamlandı · davetle gelenlerin cirosu <b>${money(r.referrals.revenue)}</b></p>
+        ${r.referrals.top.length ? `<p class="note" style="margin:8px 0 0">En çok davet eden: ${r.referrals.top.slice(0, 5).map((x) => `${esc(x.full_name)} (${x.count})`).join(', ')}</p>` : ''}</div>
+    </div>
+    <div class="card" style="margin-top:16px"><h2>Aylık tablo</h2><div class="scroll"><table><thead><tr><th>Ay</th><th class="r">Ciro</th><th class="r">Ziyaret</th><th class="r">Müşteri</th><th class="r">Yeni üye</th><th class="r">Uygulama</th><th class="r">Kredi satışı</th><th class="r">Kredi kullanımı</th></tr></thead><tbody>
+      ${[...mo].reverse().map((x) => `<tr><td>${esc(monthLabel(x.month))}</td><td class="r num">${money(x.revenue)}</td><td class="r num">${x.visits}</td><td class="r num">${x.clients}</td><td class="r num">${x.new_members}</td><td class="r num">${x.app_joins}</td><td class="r num">${money(x.credit_paid)}</td><td class="r num">${money(x.credit_used)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  $('#per').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; sessionStorage.setItem('elio-rep-months', b.dataset.m); route(); };
+  $('#csv').onclick = () => {
+    const head = ['ay', 'ciro', 'ziyaret', 'musteri', 'yeni_uye', 'uygulamaya_katilan', 'kredi_satisi', 'kredi_yuklenen', 'kredi_kullanilan'];
+    const lines = mo.map((x) => [x.month, x.revenue, x.visits, x.clients, x.new_members, x.app_joins, x.credit_paid, x.credit_loaded, x.credit_used].join(';'));
+    const blob = new Blob(['﻿' + [head.join(';'), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `elio-rapor-${r.from}.csv` });
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+}
 
 // ----------------------------------------------------------------- import
 async function pageImport() {
@@ -86,13 +151,14 @@ async function pageImport() {
       <button class="btn gold" id="go" style="margin-top:12px">${rows.length} satırı içe aktar</button><div id="out" style="margin-top:12px"></div>`;
     $('#go').onclick = () => busy($('#go'), async () => {
       try {
-        let tot = { rows: 0, added: 0, duplicates: 0, unmatched: 0, invalid: 0, errors: [], upgraded: [] };
+        let tot = { rows: 0, added: 0, duplicates: 0, unmatched: 0, invalid: 0, errors: [], upgraded: [], refs: 0 };
         for (let i = 0; i < rows.length; i += 2000) {
           const r = await api.importRows(kind, rows.slice(i, i + 2000), filename);
           for (const k of ['rows', 'added', 'duplicates', 'unmatched', 'invalid']) tot[k] += r[k];
-          tot.errors.push(...r.errors.map((e) => ({ ...e, row: e.row + i }))); tot.upgraded.push(...r.upgraded);
+          tot.errors.push(...r.errors.map((e) => ({ ...e, row: e.row + i }))); tot.upgraded.push(...r.upgraded); tot.refs += r.referrals_rewarded || 0;
         }
         $('#out').innerHTML = `<div class="card light"><b>${tot.added} eklendi</b> · ${tot.duplicates} tekrar atlandı · ${tot.unmatched} üye olmayan numara · ${tot.invalid} hatalı satır
+          ${tot.refs ? `<p style="margin:8px 0 0">${tot.refs} arkadaş daveti tamamlandı; davet eden ve edilen hediyelerini aldı.</p>` : ''}
           ${tot.upgraded.length ? `<p style="margin:8px 0 0">Seviye atlayan: ${tot.upgraded.map((u) => `${esc(u.full_name)} → ${TIER_NAME[u.tier] || u.tier}`).join(', ')}</p>` : ''}
           ${tot.errors.length ? `<p class="note" style="margin:8px 0 0">Hatalı satırlar: ${tot.errors.slice(0, 20).map((e) => `#${e.row + m.headerIdx + 1} (${esc(e.reason)})`).join(', ')}</p>` : ''}</div>`;
         toast('İçe aktarma tamamlandı');
@@ -164,7 +230,7 @@ async function pageServices() {
 // ----------------------------------------------------------------- rules
 async function pageRules() {
   const s = await api.getSettings(), st = s.settings;
-  page.innerHTML = `<h1>Seviye kuralları</h1><p class="note" style="margin:0 0 18px;max-width:70ch">Müşterinin seviyesi, seçilen dönem içindeki toplam harcamasıdır. Kaydettiğiniz anda tüm üyelerin seviyesi yeni kurala göre hesaplanır.</p>
+  page.innerHTML = `<h1>Kurallar ve hediyeler</h1><p class="note" style="margin:0 0 18px;max-width:70ch">Müşterinin seviyesi, seçilen dönem içindeki toplam harcamasıdır. Kaydettiğiniz anda tüm üyelerin seviyesi yeni kurala göre hesaplanır.</p>
     <form id="rf" class="stack"><div class="card scroll mini"><table><thead><tr><th>Seviye</th><th class="r">Alt sınır ₺</th><th class="r">İndirim %</th><th>Avantaj (TR)</th><th>Avantaj (EN)</th><th>Aktif</th></tr></thead><tbody>
       ${s.tiers.map((t) => `<tr data-key="${esc(t.key)}"><td><b>${esc(t.name_tr)}</b></td><td><input data-f="min_spend" type="number" min="0" value="${esc(t.min_spend)}" style="width:110px"></td>
         <td><input data-f="discount_percent" type="number" min="0" max="100" value="${esc(t.discount_percent)}" style="width:80px"></td>
@@ -174,12 +240,30 @@ async function pageRules() {
       <div><label for="wa">Salon WhatsApp numarası (randevu butonu)</label><input id="wa" inputmode="tel" value="${esc(st.whatsapp_phone || '')}" placeholder="05xx xxx xx xx"></div>
       <div><label for="nu">"Seviye atlamaya yakın" sınırı ₺</label><input id="nu" type="number" min="0" value="${esc(st.near_upgrade_try)}"></div>
       <div><label for="id">"Uzun süredir gelmeyen" gün</label><input id="id" type="number" min="1" value="${esc(st.idle_days)}"></div></div>
+    <div class="card stack"><h2 style="margin:0">Doğum günü hediyesi</h2>
+      <p class="note" style="margin:0">Doğum günü kayıtlı her üyeye otomatik verilir; müşteri uygulamada, resepsiyon profilinde görür. Yılda bir kez.</p>
+      <label class="check"><input type="checkbox" id="bon" ${st.birthday_gift_enabled ? 'checked' : ''}><span>Otomatik doğum günü hediyesi açık</span></label>
+      <div class="grid2"><div><label for="btr">Hediye (TR)</label><input id="btr" value="${esc(st.birthday_gift_tr)}"></div><div><label for="ben">Gift (EN)</label><input id="ben" value="${esc(st.birthday_gift_en)}"></div>
+      <div><label for="bdb">Doğum gününden kaç gün önce verilsin</label><input id="bdb" type="number" min="0" max="30" value="${esc(st.birthday_days_before)}"></div>
+      <div><label for="bvd">Doğum gününden sonra kaç gün geçerli</label><input id="bvd" type="number" min="1" max="90" value="${esc(st.birthday_valid_days)}"></div></div></div>
+    <div class="card stack"><h2 style="margin:0">Arkadaş daveti</h2>
+      <p class="note" style="margin:0">Her üyenin davet kodu üye numarasıdır. Yeni bir kişi bu kodla üye olup Dr Clinic'te ilk ödemesi içe aktarıldığında iki tarafa da hediye verilir. Salonun eski müşterileri davet sayılmaz.</p>
+      <label class="check"><input type="checkbox" id="ron" ${st.referral_enabled ? 'checked' : ''}><span>Arkadaş daveti açık</span></label>
+      <div class="grid2"><div><label for="rgt">Davet edene hediye (TR)</label><input id="rgt" value="${esc(st.referral_gift_tr)}"></div><div><label for="rge">Davet edene hediye (EN)</label><input id="rge" value="${esc(st.referral_gift_en)}"></div>
+      <div><label for="rwt">Yeni üyeye hoş geldin hediyesi (TR)</label><input id="rwt" value="${esc(st.referral_welcome_tr)}"></div><div><label for="rwe">Hoş geldin hediyesi (EN)</label><input id="rwe" value="${esc(st.referral_welcome_en)}"></div>
+      <div><label for="rms">Hediye için en az ilk harcama ₺</label><input id="rms" type="number" min="0" value="${esc(st.referral_min_spend)}"></div>
+      <div><label for="rvd">Hediyeler kaç gün geçerli</label><input id="rvd" type="number" min="1" max="365" value="${esc(st.referral_valid_days)}"></div></div></div>
     <button class="btn gold" style="justify-self:start">Kaydet</button></form>`;
   $('#rf').onsubmit = (e) => { e.preventDefault();
     const tiers = $$('[data-key]').map((tr) => ({ key: tr.dataset.key, min_spend: $('[data-f=min_spend]', tr).value, discount_percent: $('[data-f=discount_percent]', tr).value,
       benefit_tr: $('[data-f=benefit_tr]', tr).value, benefit_en: $('[data-f=benefit_en]', tr).value, active: $('[data-f=active]', tr).checked }));
     busy($('#rf .btn.gold'), async () => { try {
-      await api.saveSettings({ tiers, window_months: Number($('#w').value), whatsapp_phone: $('#wa').value, near_upgrade_try: Number($('#nu').value), idle_days: Number($('#id').value) });
+      await api.saveSettings({ tiers, window_months: Number($('#w').value), whatsapp_phone: $('#wa').value, near_upgrade_try: Number($('#nu').value), idle_days: Number($('#id').value),
+        birthday_gift_enabled: $('#bon').checked, birthday_gift_tr: $('#btr').value, birthday_gift_en: $('#ben').value,
+        birthday_days_before: Number($('#bdb').value), birthday_valid_days: Number($('#bvd').value),
+        referral_enabled: $('#ron').checked, referral_gift_tr: $('#rgt').value, referral_gift_en: $('#rge').value,
+        referral_welcome_tr: $('#rwt').value, referral_welcome_en: $('#rwe').value,
+        referral_min_spend: Number($('#rms').value), referral_valid_days: Number($('#rvd').value) });
       toast('Kurallar kaydedildi; tüm seviyeler güncellendi'); } catch (x) { fail(x); } });
   };
 }

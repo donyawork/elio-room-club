@@ -43,7 +43,8 @@ export function connect(app) {
     catalog: () => rpc('club_catalog'),
     // customer
     myAccount: () => rpc('my_account'),
-    register: (p) => rpc('complete_registration', { p_full_name: p.name ?? null, p_birthday: p.birthday || null, p_kvkk: !!p.kvkk, p_marketing: !!p.marketing }),
+    register: (p) => rpc('complete_registration', { p_full_name: p.name ?? null, p_birthday: p.birthday || null, p_kvkk: !!p.kvkk, p_marketing: !!p.marketing, p_ref: p.ref || null }),
+    referralLookup: (code) => rpc('referral_lookup', { p_code: code }),
     setPreferences: (p) => rpc('update_my_preferences', { p_locale: p.locale ?? null, p_marketing: p.marketing ?? null }),
     // staff
     whoami: () => rpc('staff_whoami'),
@@ -59,6 +60,7 @@ export function connect(app) {
     revokeCard: (code) => rpc('staff_card_revoke', { p_code: code }),
     // admin
     dashboard: () => rpc('admin_dashboard'),
+    reports: (months = 12) => rpc('admin_reports', { p_months: months }),
     customers: (q, limit = 50, offset = 0) => rpc('admin_customers', { p_q: q || null, p_limit: limit, p_offset: offset }),
     importRows: (kind, rows, filename) => rpc('admin_import', { p_kind: kind, p_rows: rows, p_filename: filename || null }),
     undoImport: (id) => rpc('admin_undo_import', { p_import: id }),

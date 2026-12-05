@@ -29,3 +29,13 @@
 .codes { font-family: ui-monospace, Menlo, monospace; font-size: 13px; max-height: 260px; overflow: auto; background: var(--panel-2); border-radius: 12px; padding: 10px; white-space: pre; }
 @media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.kpis.six, .kpis:has(> :nth-child(5)) { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.seg { display: inline-flex; gap: 4px; background: var(--panel-2); padding: 4px; border-radius: 999px; }
+.seg button { border: 0; background: none; padding: 6px 14px; border-radius: 999px; font-weight: 700; color: var(--mute); min-height: 34px; font-size: 14px; }
+.seg button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+.chart { width: 100%; height: 180px; display: block; margin-top: 8px; }
+.chart .bar-acc { fill: var(--acc); }
+.chart .bar-ink { fill: var(--mute); }
+.chart rect:hover { opacity: .75; }
+.chart-x { display: grid; font-size: 11px; color: var(--mute); text-align: center; margin-top: 4px; font-weight: 600; }
+.kpi b { white-space: nowrap; font-size: clamp(20px, 2.1vw, 28px); }

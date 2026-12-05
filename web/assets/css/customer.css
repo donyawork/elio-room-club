@@ -26,3 +26,5 @@
 .seg button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
 .install { display: flex; gap: 12px; align-items: center; }
 .install img { width: 44px; height: 44px; border-radius: 12px; }
+.bday { border: 0; width: 100%; text-align: start; display: grid; gap: 4px; margin: -6px 0 12px; background: linear-gradient(120deg, var(--acc-soft), var(--panel)); color: var(--ink); }
+.li .pill { flex: none; }

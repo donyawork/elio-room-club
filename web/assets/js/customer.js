@@ -21,7 +21,8 @@ const T = {
     home: 'Ana sayfa', appts: 'Randevular', svc: 'Hizmetler', giftsTab: 'Hediyeler',
     book: 'WhatsApp ile randevu al', bookMsg: 'Merhaba, ELIO ROOM\'dan randevu almak istiyorum. Üye no: {id}', upcoming: 'Yaklaşan', visits: 'Geçmiş ziyaretler', noVisits: 'Henüz ziyaret kaydı yok.',
     services: 'Hizmetler ve fiyatlar', from: '{p}\'den başlayan', nSvc: '{n} hizmet',
-    giftsTitle: 'Hediyelerin', until: 'Son gün', noGift: 'Şu an aktif hediyen yok.', refTitle: 'Arkadaşını davet et', refSub: 'Arkadaşın ilk işlemini yaptığında ikinize de hediye.', copy: 'Kopyala', copied: 'Kopyalandı',
+    giftsTitle: 'Hediyelerin', until: 'Son gün', noGift: 'Şu an aktif hediyen yok.', refTitle: 'Arkadaşını davet et', refSub: 'Arkadaşın bu bağlantıyla üye olup ilk işlemini yaptığında sen "{g}", o da "{w}" kazanır.', copy: 'Kopyala', copied: 'Kopyalandı', share: 'Davet gönder', shareMsg: 'ELIO ROOM Club\'a katıl, ilk işleminde hoş geldin hediyen hazır: {l}', refStats: '{i} davet · {r} hediye kazandın', refCode: 'Davet kodun',
+    refField: 'Davet kodu (isteğe bağlı)', refBy: '{n} seni davet etti. İlk işleminde "{w}" seni bekliyor.', kind_birthday: 'Doğum günü', kind_referral: 'Davet', kind_tier: 'Seviye', kind_campaign: 'Kampanya', kind_manual: 'Hediye', bdayHi: 'İyi ki doğdun, {n}!', bdaySoon: 'Doğum günün yaklaşıyor, {n}!', bdaySub: 'Doğum günü hediyen hazır. Bir sonraki ziyaretinde resepsiyona söylemen yeterli.',
     showQr: 'Bu kodu resepsiyonda göster', close: 'Kapat', profile: 'Profil', since: 'Üyelik başlangıcı', lang: 'Dil', notif: 'Bildirimler',
     remind: 'Randevu hatırlatmaları salondan SMS ile gelir.', mktShort: 'Kampanya SMS izni', saved: 'Kaydedildi', logout: 'Çıkış yap',
     install: 'Ana ekrana ekle', installSub: 'Safari\'de Paylaş ▸ Ana Ekrana Ekle; Chrome\'da ⋮ ▸ Uygulamayı yükle.', retry: 'Tekrar dene',
@@ -39,7 +40,8 @@ const T = {
     home: 'Home', appts: 'Visits', svc: 'Services', giftsTab: 'Gifts',
     book: 'Book on WhatsApp', bookMsg: 'Hello, I would like to book at ELIO ROOM. Member no: {id}', upcoming: 'Upcoming', visits: 'Past visits', noVisits: 'No visits yet.',
     services: 'Services and prices', from: 'from {p}', nSvc: '{n} services',
-    giftsTitle: 'Your gifts', until: 'Until', noGift: 'No active gifts right now.', refTitle: 'Invite a friend', refSub: 'You both get a gift after their first visit.', copy: 'Copy', copied: 'Copied',
+    giftsTitle: 'Your gifts', until: 'Until', noGift: 'No active gifts right now.', refTitle: 'Invite a friend', refSub: 'When your friend joins with this link and has a first visit, you get "{g}" and they get "{w}".', copy: 'Copy', copied: 'Copied', share: 'Send invite', shareMsg: 'Join ELIO ROOM Club, a welcome gift waits for your first visit: {l}', refStats: '{i} invited · {r} gifts earned', refCode: 'Your invite code',
+    refField: 'Invite code (optional)', refBy: '{n} invited you. "{w}" waits for your first visit.', kind_birthday: 'Birthday', kind_referral: 'Invite', kind_tier: 'Tier', kind_campaign: 'Campaign', kind_manual: 'Gift', bdayHi: 'Happy birthday, {n}!', bdaySoon: 'Your birthday is coming, {n}!', bdaySub: 'Your birthday gift is ready. Just mention it at reception on your next visit.',
     showQr: 'Show this code at reception', close: 'Close', profile: 'Profile', since: 'Member since', lang: 'Language', notif: 'Notifications',
     remind: 'Appointment reminders come from the salon by SMS.', mktShort: 'Campaign SMS consent', saved: 'Saved', logout: 'Sign out',
     install: 'Add to home screen', installSub: 'Safari: Share ▸ Add to Home Screen. Chrome: ⋮ ▸ Install app.', retry: 'Try again',
@@ -52,6 +54,14 @@ const L = (obj, field) => obj?.[`${field}_${state.lang}`] || obj?.[`${field}_tr`
 const fail = (e) => toast(errorText(e, state.lang), { kind: 'error' });
 
 // ------------------------------------------------------------------ boot
+// Invite links look like /?ref=ER100123; keep the code until sign-up
+(() => {
+  const u = new URL(location.href), r = u.searchParams.get('ref');
+  if (r && /^ER\d{6,}$/i.test(r)) { try { localStorage.setItem('elio-ref', r.toUpperCase()); } catch { /* private mode */ } }
+  if (r) { u.searchParams.delete('ref'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
+})();
+const savedRef = () => { try { return localStorage.getItem('elio-ref') || ''; } catch { return ''; } };
+
 async function boot() {
   document.documentElement.lang = state.lang;
   const session = await api.auth.session();
@@ -132,11 +142,22 @@ function renderRegister() {
       <div><h2 style="margin:0 0 4px">${isNew ? t('joinTitle') : esc(t('consentTitle', { n: name }))}</h2><p class="note" style="margin:0">${isNew ? t('joinSub') : t('consentSub')}</p></div>
       ${isNew ? `<div><label for="fn">${t('name')}</label><input id="fn" autocomplete="name" required></div>` : ''}
       ${!state.acct.profile?.birthday ? `<div><label for="fb">${t('bday')}</label><input id="fb" type="date" max="${new Date().toISOString().slice(0, 10)}"><p class="note" style="margin:4px 0 0">${t('bdayNote')}</p></div>` : ''}
+      ${isNew ? `<div><label for="fr">${t('refField')}</label><input id="fr" autocomplete="off" autocapitalize="characters" placeholder="ER100000" value="${esc(savedRef())}"><p class="note" id="frn" style="margin:4px 0 0"></p></div>` : ''}
       <label class="check"><input type="checkbox" id="fk"><span>${t('kvkk')}</span></label>
       <label class="check"><input type="checkbox" id="fi"><span>${t('mkt')}</span></label>
       <p class="err-text" id="re"></p>
       <button class="btn block gold">${t('create')}</button>
     </form>`;
+  const fr = $('#fr');
+  const checkRef = async () => {
+    const code = fr.value.trim().toUpperCase(); $('#frn').textContent = '';
+    if (!/^ER\d{6,}$/.test(code)) return;
+    try {
+      const r = await api.referralLookup(code);
+      if (fr.value.trim().toUpperCase() === code) $('#frn').textContent = r.valid ? t('refBy', { n: r.first_name, w: L(r, 'welcome') }) : errorText({ code: 'REFERRAL_INVALID' }, state.lang);
+    } catch { /* shown on submit */ }
+  };
+  if (fr) { fr.addEventListener('change', checkRef); fr.addEventListener('blur', checkRef); if (fr.value) checkRef(); }
   $('#rf').onsubmit = (e) => {
     e.preventDefault();
     const nameVal = $('#fn')?.value.trim();
@@ -144,7 +165,8 @@ function renderRegister() {
     if (!$('#fk').checked) { $('#re').textContent = errorText({ code: 'KVKK_REQUIRED' }, state.lang); return; }
     busy($('#rf .btn'), async () => {
       try {
-        state.acct = await api.register({ name: nameVal, birthday: $('#fb')?.value, kvkk: true, marketing: $('#fi').checked });
+        state.acct = await api.register({ name: nameVal, birthday: $('#fb')?.value, kvkk: true, marketing: $('#fi').checked, ref: fr?.value.trim().toUpperCase() });
+        try { localStorage.removeItem('elio-ref'); } catch { /* ignore */ }
         renderApp();
       } catch (err) { $('#re').textContent = errorText(err, state.lang); }
     });
@@ -168,6 +190,12 @@ function renderApp() {
 }
 tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { state.tab = b.dataset.tab; renderApp(); } });
 
+// true when this year's birthday is still ahead (gift arrives a few days early)
+const bdayAhead = (b) => { if (!b) return false; const n = new Date(), [, m, d] = b.split('-').map(Number);
+  const today = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  let diff = (new Date(n.getFullYear(), m - 1, d) - today) / 864e5;
+  if (diff < -180) diff += 365; else if (diff > 180) diff -= 365;
+  return diff > 0; };
 const tierKey = () => state.acct.membership?.tier?.key || 'NONE';
 function cardHtml() {
   const a = state.acct, tier = a.membership.tier;
@@ -184,6 +212,7 @@ function viewHome() {
   screen.innerHTML = `
     <div class="top"><span class="note">${t('hi')}, ${esc(first)}</span><button class="avatar" id="pfb" aria-label="${t('profile')}">${esc(first[0] || '?')}</button></div>
     ${cardHtml()}<p class="note tap-hint">${t('tapQr')}</p>
+    ${a.gifts.some((g) => g.kind === 'birthday') ? `<button class="card bday" data-go="gifts"><b>${esc(t(bdayAhead(a.profile.birthday) ? 'bdaySoon' : 'bdayHi', { n: first }))}</b><span class="note">${t('bdaySub')}</span></button>` : ''}
     <div class="card">
       <div class="row" style="justify-content:space-between"><span class="note">${t('spent', { w: m.window_months })}</span><span class="price">${money(m.spend)}</span></div>
       <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${m.spend}"><i style="width:${pct}%"></i></div>
@@ -197,7 +226,7 @@ function viewHome() {
     </div>
     <div class="card" style="margin-top:12px"><h3>${t('next')}</h3>${ap ? apptRow(ap, 'light') : `<p class="note" style="margin:0">${t('none')}</p>`}</div>`;
   $('#mc').onclick = openQr; $('#pfb').onclick = openProfile;
-  $('[data-go]').onclick = () => { state.tab = 'gifts'; renderApp(); };
+  $$('[data-go]').forEach((b) => (b.onclick = () => { state.tab = 'gifts'; renderApp(); }));
 }
 
 function apptRow(a, cls = '') {
@@ -229,12 +258,21 @@ function viewServices() {
 }
 
 function viewGifts() {
-  const a = state.acct;
+  const a = state.acct, r = a.referral || { enabled: true, code: a.referral_code, invited: 0, rewarded: 0 };
+  const link = `${location.origin}/?ref=${encodeURIComponent(r.code)}`;
   screen.innerHTML = `<h2>${t('giftsTitle')}</h2>
-    <div class="list">${a.gifts.map((g) => `<div class="li"><div class="grow"><b>${esc(L(g, 'title'))}</b>${g.expires_on ? `<div class="note">${t('until')}: ${esc(day(g.expires_on, state.lang))}</div>` : ''}</div></div>`).join('') || `<p class="empty card">${t('noGift')}</p>`}</div>
-    <div class="card" style="margin-top:18px"><h3>${t('refTitle')}</h3><p class="note">${t('refSub')}</p>
-      <div class="row"><b class="grow" style="font-size:20px;letter-spacing:.06em">${esc(a.referral_code)}</b><button class="btn sm" id="cpr">${t('copy')}</button></div></div>`;
-  $('#cpr').onclick = () => navigator.clipboard?.writeText(a.referral_code).then(() => toast(t('copied')), () => {});
+    <div class="list">${a.gifts.map((g) => `<div class="li"><span class="pill">${esc(t('kind_' + g.kind))}</span><div class="grow"><b>${esc(L(g, 'title'))}</b>${g.expires_on ? `<div class="note">${t('until')}: ${esc(day(g.expires_on, state.lang))}</div>` : ''}</div></div>`).join('') || `<p class="empty card">${t('noGift')}</p>`}</div>
+    ${r.enabled ? `<div class="card" style="margin-top:18px"><h3>${t('refTitle')}</h3><p class="note">${esc(t('refSub', { g: L(r, 'gift'), w: L(r, 'welcome') }))}</p>
+      <div class="row" style="flex-wrap:nowrap"><div class="grow"><span class="note">${t('refCode')}</span><div style="font-size:20px;font-weight:800;letter-spacing:.06em">${esc(r.code)}</div></div><button class="btn ghost sm" id="cpr">${t('copy')}</button></div>
+      <button class="btn gold block" id="shr" style="margin-top:12px">${t('share')}</button>
+      ${r.invited ? `<p class="note" style="margin:10px 0 0;text-align:center">${esc(t('refStats', { i: r.invited, r: r.rewarded }))}</p>` : ''}</div>` : ''}`;
+  if (!r.enabled) return;
+  const msg = t('shareMsg', { l: link });
+  $('#cpr').onclick = () => navigator.clipboard?.writeText(link).then(() => toast(t('copied')), () => {});
+  $('#shr').onclick = async () => {
+    if (navigator.share) { try { await navigator.share({ title: 'ELIO ROOM Club', text: msg }); } catch { /* cancelled */ } return; }
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+  };
 }
 
 // ------------------------------------------------------------------ sheets
