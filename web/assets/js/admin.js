@@ -1,4 +1,5 @@
 // ELIO ROOM Club — admin panel
+import { icon, ICONS } from './lib/icons.js';
 import { connect } from './lib/api.js';
 import { $, $$, esc, money, day, dateTime, prettyPhone, toast, busy } from './lib/util.js';
 import { errorText } from './lib/errors.js';
@@ -209,7 +210,8 @@ async function pageServices() {
   const s = await api.getSettings();
   const byCat = (cid) => s.services.filter((x) => x.category_id === cid);
   page.innerHTML = `<h1>Hizmetler ve fiyatlar</h1><p class="note" style="margin:0 0 18px">Değişiklik kaydedildiği anda müşteri uygulamasında görünür. Pasif yapılan hizmet listeden kalkar.</p>
-    ${s.categories.map((c) => `<details class="acc"><summary><span class="grow"><b>${esc(c.name_tr)}</b><span class="note">${esc(c.group)} · ${byCat(c.id).length} hizmet</span></span></summary>
+    ${s.categories.map((c) => `<details class="acc"><summary><span class="ico-badge" data-ico-of="${c.id}">${icon(c.icon)}</span><span class="grow"><b>${esc(c.name_tr)}</b><span class="note">${esc(c.group)} · ${byCat(c.id).length} hizmet</span></span></summary>
+      <div class="ico-pick" role="group" aria-label="Kategori ikonu">${ICONS.map(([k, l]) => `<button type="button" title="${esc(l)}" aria-label="${esc(l)}" aria-pressed="${k === c.icon}" data-ico="${k}" data-cat="${c.id}">${icon(k, 22)}</button>`).join('')}</div>
       <div class="body scroll mini"><table><thead><tr><th>Ad (TR)</th><th>Ad (EN)</th><th>Not</th><th class="r">Fiyat ₺</th><th class="r">Eski fiyat</th><th>Aktif</th><th></th></tr></thead><tbody>
       ${byCat(c.id).map((x) => row(x, c.id)).join('')}${row({ id: '', name_tr: '', name_en: '', note_tr: '', price: '', old_price: '', active: true }, c.id)}</tbody></table></div></details>`).join('')}`;
   function row(x, cid) {
@@ -219,6 +221,16 @@ async function pageServices() {
       <td><input data-f="active" type="checkbox" ${x.active ? 'checked' : ''} style="width:22px;min-height:0"></td><td><button class="btn sm ghost" data-save>${x.id ? 'Kaydet' : 'Ekle'}</button></td></tr>`;
   }
   page.onclick = (e) => {
+    const ic = e.target.closest('[data-ico]');
+    if (ic) {
+      const cat = Number(ic.dataset.cat), key = ic.dataset.ico;
+      api.setCategoryIcon(cat, key).then(() => {
+        $$(`[data-ico][data-cat="${cat}"]`).forEach((x) => x.setAttribute('aria-pressed', String(x === ic)));
+        $(`[data-ico-of="${cat}"]`).innerHTML = icon(key);
+        toast('İkon kaydedildi');
+      }, fail);
+      return;
+    }
     const b = e.target.closest('[data-save]'); if (!b) return;
     const tr = b.closest('tr'), v = (f) => $(`[data-f=${f}]`, tr);
     const p = { category_id: Number(tr.dataset.cat), name_tr: v('name_tr').value, name_en: v('name_en').value, note_tr: v('note_tr').value, price: v('price').value, old_price: v('old_price').value, active: v('active').checked };

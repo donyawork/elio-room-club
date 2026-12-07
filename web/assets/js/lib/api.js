@@ -67,6 +67,7 @@ export function connect(app) {
     getSettings: () => rpc('admin_get_settings'),
     saveSettings: (p) => rpc('admin_save_settings', { p }),
     saveService: (p) => rpc('admin_save_service', { p }),
+    setCategoryIcon: (id, key) => rpc('admin_set_category_icon', { p_category: id, p_icon: key }),
     generateCards: (n) => rpc('admin_generate_cards', { p_count: n }),
     cards: (batch) => rpc('admin_cards', { p_batch: batch ?? null }),
     issueGift: (id, tr, en, expires, kind) => rpc('admin_issue_gift', { p_customer: id, p_title_tr: tr, p_title_en: en || null, p_expires: expires || null, p_kind: kind || 'manual' }),

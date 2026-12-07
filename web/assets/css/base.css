@@ -117,3 +117,13 @@ td.r, th.r { text-align: end; }
 .scroll { overflow-x: auto; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Service category icons */
+.ico-badge { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+  background: linear-gradient(145deg, #F1E7D4, #E3D3B4); color: #846B46; box-shadow: inset 0 0 0 1px #D9C7A666; }
+.ico-badge .svc-ico { width: 24px; height: 24px; }
+@media (prefers-color-scheme: dark) { .ico-badge { background: linear-gradient(145deg, #3A3022, #2C2419); color: #D6B77C; box-shadow: inset 0 0 0 1px #5A4A3266; } }
+.acc[open] .ico-badge { background: linear-gradient(135deg, #846B46, #B8995C); color: #FBF8F3; box-shadow: none; }
+.ico-pick { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px; }
+.ico-pick button { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--mute); display: grid; place-items: center; padding: 0; }
+.ico-pick button[aria-pressed=true] { border-color: var(--acc); color: var(--acc); box-shadow: 0 0 0 2px var(--acc-soft); }

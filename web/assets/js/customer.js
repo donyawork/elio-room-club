@@ -1,4 +1,5 @@
 // ELIO ROOM Club — customer app
+import { icon } from './lib/icons.js';
 import { connect } from './lib/api.js';
 import { $, $$, esc, money, day, dayParts, normPhone, prettyPhone, toast, qrSvg, busy, otpBoxes } from './lib/util.js';
 import { errorText } from './lib/errors.js';
@@ -255,7 +256,7 @@ function viewServices() {
   const price = (s) => s.price_max ? `${money(s.price, { noSymbol: true })} – ${money(s.price_max)}` : money(s.price);
   screen.innerHTML = `<h2>${t('services')}</h2>${groups.map((g) => `<p class="grp">${esc(L(g, 'name'))}</p>${g.categories.map((c) => {
       const lo = Math.min(...c.services.map((s) => s.price));
-      return `<details class="acc" name="svc"><summary><span class="grow"><b>${esc(L(c, 'name'))}</b><span class="note">${esc(t('nSvc', { n: c.services.length }))} · ${esc(t('from', { p: money(lo) }))}</span></span>
+      return `<details class="acc" name="svc"><summary><span class="ico-badge">${icon(c.icon)}</span><span class="grow"><b>${esc(L(c, 'name'))}</b><span class="note">${esc(t('nSvc', { n: c.services.length }))} · ${esc(t('from', { p: money(lo) }))}</span></span>
         <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
         <div class="body">${c.services.map((s) => `<div class="sr"><span class="grow">${esc(L(s, 'name'))}${L(s, 'note') ? ` <span class="note">· ${esc(L(s, 'note'))}</span>` : ''}</span>
           ${s.old_price ? `<s class="note">${money(s.old_price)}</s>` : ''}<span class="price">${price(s)}</span></div>`).join('')}</div></details>`;
