@@ -21,7 +21,7 @@ const T = {
     perks: 'Avantajların', noPerk: 'Avantajlar {t} seviyesinde açılır.', credit: 'Kredi bakiyen', gifts: 'Hediyeler', next: 'Sıradaki randevun', none: 'Planlanmış randevun yok.',
     home: 'Ana sayfa', appts: 'Randevular', svc: 'Hizmetler', giftsTab: 'Hediyeler',
     book: 'WhatsApp ile randevu al', bookMsg: 'Merhaba, ELIO ROOM\'dan randevu almak istiyorum. Üye no: {id}', upcoming: 'Yaklaşan', visits: 'Geçmiş ziyaretler', noVisits: 'Henüz ziyaret kaydı yok.',
-    services: 'Hizmetler ve fiyatlar', from: '{p}\'den başlayan', nSvc: '{n} hizmet', ourSvc: 'Hizmetlerimiz', seeAll: 'Tümü', svcLead: 'Her bakım, uzman ellerde ve sakin bir ortamda.', nCat: '{n} kategori',
+    services: 'Hizmetler ve fiyatlar', from: '{p}\'den başlayan', nSvc: '{n} hizmet', ourSvc: 'Hizmetlerimiz', seeAll: 'Tümü', svcLead: 'Her bakım, uzman ellerde ve sakin bir ortamda.', nCat: '{n} kategori', seg_kadin: 'Kadın', seg_erkek: 'Erkek', segPick: 'Önce seçin:',
     giftsTitle: 'Hediyelerin', until: 'Son gün', noGift: 'Şu an aktif hediyen yok.', refTitle: 'Arkadaşını davet et', refSub: 'Arkadaşın bu bağlantıyla üye olup ilk işlemini yaptığında sen "{g}", o da "{w}" kazanır.', copy: 'Kopyala', copied: 'Kopyalandı', share: 'Davet gönder', shareMsg: 'ELIO ROOM Club\'a katıl, ilk işleminde hoş geldin hediyen hazır: {l}', refStats: '{i} davet · {r} hediye kazandın', refCode: 'Davet kodun',
     refField: 'Davet kodu (isteğe bağlı)', refBy: '{n} seni davet etti. İlk işleminde "{w}" seni bekliyor.', kind_birthday: 'Doğum günü', kind_referral: 'Davet', kind_tier: 'Seviye', kind_campaign: 'Kampanya', kind_manual: 'Hediye', bdayHi: 'İyi ki doğdun, {n}!', bdaySoon: 'Doğum günün yaklaşıyor, {n}!', bdaySub: 'Doğum günü hediyen hazır. Bir sonraki ziyaretinde resepsiyona söylemen yeterli.',
     showQr: 'Bu kodu resepsiyonda göster', close: 'Kapat', profile: 'Profil', since: 'Üyelik başlangıcı', lang: 'Dil', notif: 'Bildirimler',
@@ -40,7 +40,7 @@ const T = {
     perks: 'Your perks', noPerk: 'Perks unlock at {t}.', credit: 'Credit balance', gifts: 'Gifts', next: 'Next appointment', none: 'No upcoming appointment.',
     home: 'Home', appts: 'Visits', svc: 'Services', giftsTab: 'Gifts',
     book: 'Book on WhatsApp', bookMsg: 'Hello, I would like to book at ELIO ROOM. Member no: {id}', upcoming: 'Upcoming', visits: 'Past visits', noVisits: 'No visits yet.',
-    services: 'Services and prices', from: 'from {p}', nSvc: '{n} services', ourSvc: 'Our services', seeAll: 'All', svcLead: 'Every treatment in expert hands, in a calm room.', nCat: '{n} categories',
+    services: 'Services and prices', from: 'from {p}', nSvc: '{n} services', ourSvc: 'Our services', seeAll: 'All', svcLead: 'Every treatment in expert hands, in a calm room.', nCat: '{n} categories', seg_kadin: 'Women', seg_erkek: 'Men', segPick: 'Choose first:',
     giftsTitle: 'Your gifts', until: 'Until', noGift: 'No active gifts right now.', refTitle: 'Invite a friend', refSub: 'When your friend joins with this link and has a first visit, you get "{g}" and they get "{w}".', copy: 'Copy', copied: 'Copied', share: 'Send invite', shareMsg: 'Join ELIO ROOM Club, a welcome gift waits for your first visit: {l}', refStats: '{i} invited · {r} gifts earned', refCode: 'Your invite code',
     refField: 'Invite code (optional)', refBy: '{n} invited you. "{w}" waits for your first visit.', kind_birthday: 'Birthday', kind_referral: 'Invite', kind_tier: 'Tier', kind_campaign: 'Campaign', kind_manual: 'Gift', bdayHi: 'Happy birthday, {n}!', bdaySoon: 'Your birthday is coming, {n}!', bdaySub: 'Your birthday gift is ready. Just mention it at reception on your next visit.',
     showQr: 'Show this code at reception', close: 'Close', profile: 'Profile', since: 'Member since', lang: 'Language', notif: 'Notifications',
@@ -49,7 +49,7 @@ const T = {
   },
 };
 
-const state = { lang: localStorage.getItem('elio-lang') || 'tr', acct: null, catalog: null, tab: 'home', phone: null };
+const state = { lang: localStorage.getItem('elio-lang') || 'tr', acct: null, catalog: null, tab: 'home', phone: null, svcSeg: {} };
 const t = (k, o = {}) => (T[state.lang][k] ?? T.tr[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => o[x] ?? '');
 const L = (obj, field) => obj?.[`${field}_${state.lang}`] || obj?.[`${field}_tr`] || '';
 const fail = (e) => toast(errorText(e, state.lang), { kind: 'error' });
@@ -270,9 +270,25 @@ function viewAppts() {
       `<div class="li"><div class="grow"><b>${esc(v.service || '—')}</b><div class="note">${esc(day(v.date, state.lang))}</div></div><span class="price">${money(v.amount)}</span></div>`).join('') || `<p class="empty card">${t('noVisits')}</p>`}</div>`;
 }
 
+// A category whose services are split (laser: Kadın / Erkek) first shows the two choices, then that side's list.
+const SEGS = ['kadin', 'erkek'];
+function svcBody(c) {
+  const price = (s) => s.price_max ? `${money(s.price, { noSymbol: true })} – ${money(s.price_max)}` : money(s.price);
+  const rows = (list) => list.map((s) => `<div class="sr"><span class="grow">${esc(L(s, 'name'))}${L(s, 'note') ? ` <span class="note">· ${esc(L(s, 'note'))}</span>` : ''}</span>
+    ${s.old_price ? `<s class="note">${money(s.old_price)}</s>` : ''}<span class="price">${price(s)}</span></div>`).join('');
+  const segs = SEGS.filter((k) => c.services.some((s) => s.segment === k));
+  if (!segs.length) return rows(c.services);
+  const pick = state.svcSeg[c.id];
+  if (!pick) return `<p class="note seg-ask">${t('segPick')}</p><div class="seg-cards">${segs.map((k) => {
+    const list = c.services.filter((s) => s.segment === k);
+    return `<button type="button" class="seg-card" data-seg="${k}"><b>${t('seg_' + k)}</b><span class="note">${esc(t('nSvc', { n: list.length }))} · ${esc(t('from', { p: money(Math.min(...list.map((s) => s.price))) }))}</span></button>`;
+  }).join('')}</div>${rows(c.services.filter((s) => !s.segment))}`;
+  return `<div class="seg-tabs" role="tablist">${segs.map((k) => `<button type="button" role="tab" aria-selected="${k === pick}" class="${k === pick ? 'on' : ''}" data-seg="${k}">${t('seg_' + k)}</button>`).join('')}</div>
+    ${rows(c.services.filter((s) => s.segment === pick || !s.segment))}`;
+}
+
 function viewServices() {
   const groups = state.catalog?.groups || [];
-  const price = (s) => s.price_max ? `${money(s.price, { noSymbol: true })} – ${money(s.price_max)}` : money(s.price);
   screen.innerHTML = `<h2>${t('services')}</h2><p class="note svc-lead">${t('svcLead')}</p>${groups.map((g) => { const a = groupArt(g); return `<section class="svc-group" id="g-${esc(g.key)}">
     <div class="g-banner">${a.img ? `<img src="${a.img}" alt="" loading="lazy" decoding="async">` : ''}
       <div class="g-txt"><span class="g-en" lang="en">${esc(a.title)}</span><h3 class="g-name">${esc(L(g, 'name'))}</h3>
@@ -281,9 +297,14 @@ function viewServices() {
       const lo = Math.min(...c.services.map((s) => s.price));
       return `<details class="acc" name="svc"><summary><span class="ico-badge">${icon(c.icon)}</span><span class="grow"><b>${esc(L(c, 'name'))}</b><span class="note">${esc(t('nSvc', { n: c.services.length }))} · ${esc(t('from', { p: money(lo) }))}</span></span>
         <svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-        <div class="body">${c.services.map((s) => `<div class="sr"><span class="grow">${esc(L(s, 'name'))}${L(s, 'note') ? ` <span class="note">· ${esc(L(s, 'note'))}</span>` : ''}</span>
-          ${s.old_price ? `<s class="note">${money(s.old_price)}</s>` : ''}<span class="price">${price(s)}</span></div>`).join('')}</div></details>`;
+        <div class="body" data-cat="${c.id}">${svcBody(c)}</div></details>`;
     }).join('')}</section>`; }).join('')}`;
+  screen.querySelectorAll('.body[data-cat]').forEach((b) => b.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-seg]'); if (!btn) return;
+    const c = groups.flatMap((g) => g.categories).find((x) => String(x.id) === b.dataset.cat);
+    state.svcSeg[c.id] = btn.dataset.seg;
+    b.innerHTML = svcBody(c);
+  }));
   if (state.openGroup) { const el = document.getElementById('g-' + state.openGroup); state.openGroup = null; if (el) requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
 }
 

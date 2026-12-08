@@ -27,6 +27,7 @@ const MSG = {
     TITLE_REQUIRED: 'Hediye adı gerekli.',
     REFERRAL_INVALID: 'Davet kodu bulunamadı. Kontrol edin ya da boş bırakın.',
     COUNT_INVALID: 'Adet 1 ile 2000 arasında olmalı.',
+    SEGMENT_INVALID: 'Bölüm yalnızca Kadın veya Erkek olabilir.',
     CANNOT_CHANGE_SELF: 'Kendi rolünüzü değiştiremez veya kendinizi pasif yapamazsınız.',
     ROLE_INVALID: 'Geçersiz rol.',
     SERVICE_NOT_FOUND: 'Hizmet bulunamadı.',

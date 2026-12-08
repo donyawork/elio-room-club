@@ -55,3 +55,15 @@
 .strip { scroll-padding-inline: 18px; }
 .g-banner { height: 168px; min-height: 0; }
 .g-banner img { height: 168px; }
+
+/* Kadın / Erkek choice inside a split category (laser) */
+.seg-ask { margin: 2px 0 10px; }
+.seg-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-bottom: 10px; }
+.seg-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: inherit; font: inherit; text-align: start; cursor: pointer; transition: border-color .15s, transform .15s; }
+.seg-card b { font-family: var(--display); font-size: 22px; font-weight: 400; letter-spacing: .02em; }
+.seg-card .note { font-size: 12px; }
+.seg-card:hover, .seg-card:focus-visible { border-color: #B8995C; }
+.seg-card:active { transform: scale(.98); }
+.seg-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 6px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+.seg-tabs button { border: 0; border-radius: 9px; padding: 9px 0; background: transparent; color: var(--mute); font: inherit; font-weight: 600; cursor: pointer; }
+.seg-tabs button.on { background: linear-gradient(135deg, #846B46, #B8995C); color: #FBF8F3; }

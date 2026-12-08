@@ -65,3 +65,7 @@ TIER_THRESHOLDS_DUPLICATE, TITLE_REQUIRED, COUNT_INVALID, CANNOT_CHANGE_SELF, RO
 Rules: a birthday gift is issued once per year, `birthday_days_before` days early and valid `birthday_valid_days` after the birthday.
 A referral counts only for a brand-new profile with no earlier payments; both sides get a gift once the friend's imported spend reaches `referral_min_spend`.
 Invite links: `https://<site>/?ref=ER100123`.
+
+## Added 2026-12-08 — service segments
+- `app.services.segment` — `'kadin' | 'erkek' | null`. A category whose services carry segments (Lazer Epilasyon) is shown to customers as a Kadın / Erkek choice first; services with no segment show for both.
+- `club_catalog` returns `segment` on every service; `admin_save_service` accepts `segment` (`''` clears it; anything else → `SEGMENT_INVALID`).
