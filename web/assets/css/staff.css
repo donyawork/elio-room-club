@@ -47,3 +47,22 @@
 .tier-ed .chk { display: inline-flex; align-items: center; gap: 8px; margin: 0; white-space: nowrap; }
 .tier-ed .chk input { width: 22px; min-height: 0; }
 .tier-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* Service editor: one block per service, names never cut off */
+.svc-list { display: grid; gap: 0; padding-bottom: 14px; }
+.svc-ed { display: grid; gap: 10px; padding: 14px 0; border-top: 1px solid var(--line); grid-template-columns: 1fr 1fr;
+  grid-template-areas: "tr tr" "en en" "note seg" "price old" "act act"; }
+.svc-ed.new { background: color-mix(in srgb, var(--panel-2) 50%, transparent); margin: 0 -16px; padding: 14px 16px; }
+.svc-ed .f { display: grid; gap: 4px; margin: 0; min-width: 0; }
+.svc-ed .f > span { font-size: 12px; color: var(--mute); font-weight: 600; }
+.svc-ed input, .svc-ed select { min-height: 42px; padding: 8px 12px; }
+.svc-ed .n-tr { grid-area: tr; } .svc-ed .n-en { grid-area: en; } .svc-ed .n-note { grid-area: note; }
+.svc-ed .n-seg { grid-area: seg; } .svc-ed .n-price { grid-area: price; } .svc-ed .n-old { grid-area: old; }
+.svc-ed .n-act { grid-area: act; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.svc-ed .chk { display: inline-flex; align-items: center; gap: 8px; margin: 0; white-space: nowrap; }
+.svc-ed .chk input { width: 22px; min-height: 0; }
+@media (min-width: 1000px) {
+  .svc-ed { grid-template-columns: minmax(0, 2.2fr) minmax(0, 2fr) minmax(0, 1.2fr) 110px 110px 110px auto; grid-template-areas: "tr en note seg price old act"; align-items: end; }
+  .svc-ed + .svc-ed .f > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .svc-ed.new .f > span, .svc-ed:first-child .f > span { position: static; width: auto; height: auto; clip: auto; }
+}

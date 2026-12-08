@@ -212,14 +212,18 @@ async function pageServices() {
   page.innerHTML = `<h1>Hizmetler ve fiyatlar</h1><p class="note" style="margin:0 0 18px">Değişiklik kaydedildiği anda müşteri uygulamasında görünür. Pasif yapılan hizmet listeden kalkar.</p>
     ${s.categories.map((c) => `<details class="acc"><summary><span class="ico-badge" data-ico-of="${c.id}">${icon(c.icon)}</span><span class="grow"><b>${esc(c.name_tr)}</b><span class="note">${esc(c.group)} · ${byCat(c.id).length} hizmet</span></span></summary>
       <div class="ico-pick" role="group" aria-label="Kategori ikonu">${ICONS.map(([k, l]) => `<button type="button" title="${esc(l)}" aria-label="${esc(l)}" aria-pressed="${k === c.icon}" data-ico="${k}" data-cat="${c.id}">${icon(k, 22)}</button>`).join('')}</div>
-      <div class="body scroll mini"><table><thead><tr><th>Ad (TR)</th><th>Ad (EN)</th><th>Not</th><th title="Kadın / Erkek ayrımı. Boş = herkes">Bölüm</th><th class="r">Fiyat ₺</th><th class="r">Eski fiyat</th><th>Aktif</th><th></th></tr></thead><tbody>
-      ${byCat(c.id).map((x) => row(x, c.id)).join('')}${row({ id: '', name_tr: '', name_en: '', note_tr: '', price: '', old_price: '', active: true }, c.id)}</tbody></table></div></details>`).join('')}`;
+      <div class="body svc-list">${byCat(c.id).map((x) => row(x, c.id)).join('')}${row({ id: '', name_tr: '', name_en: '', note_tr: '', price: '', old_price: '', active: true }, c.id)}</div></details>`).join('')}`;
   function row(x, cid) {
-    return `<tr data-sid="${x.id}" data-cat="${cid}"><td><input data-f="name_tr" value="${esc(x.name_tr)}" placeholder="${x.id ? '' : 'Yeni hizmet'}"></td><td><input data-f="name_en" value="${esc(x.name_en)}"></td>
-      <td><input data-f="note_tr" value="${esc(x.note_tr || '')}"></td>
-      <td><select data-f="segment" style="width:96px">${[['', '—'], ['kadin', 'Kadın'], ['erkek', 'Erkek']].map(([k, l]) => `<option value="${k}" ${(x.segment || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td><td><input data-f="price" type="number" min="0" step="1" value="${esc(x.price)}" style="width:100px"></td>
-      <td><input data-f="old_price" type="number" min="0" step="1" value="${esc(x.old_price || '')}" style="width:100px"></td>
-      <td><input data-f="active" type="checkbox" ${x.active ? 'checked' : ''} style="width:22px;min-height:0"></td><td><button class="btn sm ghost" data-save>${x.id ? 'Kaydet' : 'Ekle'}</button></td></tr>`;
+    const f = (label, html, cls = '') => `<label class="f ${cls}"><span>${label}</span>${html}</label>`;
+    return `<div class="svc-ed${x.id ? '' : ' new'}" data-sid="${x.id}" data-cat="${cid}">
+      ${f(x.id ? 'Ad (TR)' : 'Yeni hizmet ekle', `<input data-f="name_tr" value="${esc(x.name_tr)}" placeholder="${x.id ? '' : 'Hizmet adı'}">`, 'n-tr')}
+      ${f('Ad (EN)', `<input data-f="name_en" value="${esc(x.name_en)}">`, 'n-en')}
+      ${f('Not', `<input data-f="note_tr" value="${esc(x.note_tr || '')}">`, 'n-note')}
+      ${f('Bölüm', `<select data-f="segment">${[['', 'Herkes'], ['kadin', 'Kadın'], ['erkek', 'Erkek']].map(([k, l]) => `<option value="${k}" ${(x.segment || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`, 'n-seg')}
+      ${f('Fiyat ₺', `<input data-f="price" type="number" min="0" step="1" inputmode="numeric" value="${esc(x.price)}">`, 'n-price')}
+      ${f('Eski fiyat ₺', `<input data-f="old_price" type="number" min="0" step="1" inputmode="numeric" value="${esc(x.old_price || '')}">`, 'n-old')}
+      <div class="n-act"><label class="chk"><input data-f="active" type="checkbox" ${x.active ? 'checked' : ''}> Aktif</label><button type="button" class="btn sm ${x.id ? 'ghost' : 'gold'}" data-save>${x.id ? 'Kaydet' : 'Ekle'}</button></div>
+    </div>`;
   }
   page.onclick = (e) => {
     const ic = e.target.closest('[data-ico]');
@@ -233,7 +237,7 @@ async function pageServices() {
       return;
     }
     const b = e.target.closest('[data-save]'); if (!b) return;
-    const tr = b.closest('tr'), v = (f) => $(`[data-f=${f}]`, tr);
+    const tr = b.closest('.svc-ed'), v = (f) => $(`[data-f=${f}]`, tr);
     const p = { category_id: Number(tr.dataset.cat), name_tr: v('name_tr').value, name_en: v('name_en').value, note_tr: v('note_tr').value, segment: v('segment').value, price: v('price').value, old_price: v('old_price').value, active: v('active').checked };
     if (tr.dataset.sid) p.id = Number(tr.dataset.sid);
     busy(b, async () => { try { await api.saveService(p); toast('Kaydedildi'); if (!p.id) route(); } catch (x) { fail(x); } });
