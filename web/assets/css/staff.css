@@ -39,3 +39,11 @@
 .chart rect:hover { opacity: .75; }
 .chart-x { display: grid; font-size: 11px; color: var(--mute); text-align: center; margin-top: 4px; font-weight: 600; }
 .kpi b { white-space: nowrap; font-size: clamp(20px, 2.1vw, 28px); }
+
+/* Tier editor: one card per tier, benefit text wraps fully */
+.tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.tier-ed { display: grid; gap: 12px; align-content: start; }
+.tier-ed textarea { min-height: 0; resize: vertical; line-height: 1.4; overflow: hidden; }
+.tier-ed .chk { display: inline-flex; align-items: center; gap: 8px; margin: 0; white-space: nowrap; }
+.tier-ed .chk input { width: 22px; min-height: 0; }
+.tier-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

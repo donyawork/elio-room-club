@@ -244,11 +244,13 @@ async function pageServices() {
 async function pageRules() {
   const s = await api.getSettings(), st = s.settings;
   page.innerHTML = `<h1>Kurallar ve hediyeler</h1><p class="note" style="margin:0 0 18px;max-width:70ch">Müşterinin seviyesi, seçilen dönem içindeki toplam harcamasıdır. Kaydettiğiniz anda tüm üyelerin seviyesi yeni kurala göre hesaplanır.</p>
-    <form id="rf" class="stack"><div class="card scroll mini"><table><thead><tr><th>Seviye</th><th class="r">Alt sınır ₺</th><th class="r">İndirim %</th><th>Avantaj (TR)</th><th>Avantaj (EN)</th><th>Aktif</th></tr></thead><tbody>
-      ${s.tiers.map((t) => `<tr data-key="${esc(t.key)}"><td><b>${esc(t.name_tr)}</b></td><td><input data-f="min_spend" type="number" min="0" value="${esc(t.min_spend)}" style="width:110px"></td>
-        <td><input data-f="discount_percent" type="number" min="0" max="100" value="${esc(t.discount_percent)}" style="width:80px"></td>
-        <td><input data-f="benefit_tr" value="${esc(t.benefit_tr)}"></td><td><input data-f="benefit_en" value="${esc(t.benefit_en)}"></td>
-        <td><input data-f="active" type="checkbox" ${t.active ? 'checked' : ''} style="width:22px;min-height:0"></td></tr>`).join('')}</tbody></table></div>
+    <form id="rf" class="stack"><div class="tiers">${s.tiers.map((t) => `<div class="card tier-ed" data-key="${esc(t.key)}">
+      <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 style="margin:0">${esc(t.name_tr)}</h2>
+        <label class="chk"><input data-f="active" type="checkbox" ${t.active ? 'checked' : ''}> Aktif</label></div>
+      <div class="tier-nums"><div><label>Alt sınır ₺</label><input data-f="min_spend" type="number" min="0" value="${esc(t.min_spend)}"></div>
+        <div><label>İndirim %</label><input data-f="discount_percent" type="number" min="0" max="100" value="${esc(t.discount_percent)}"></div></div>
+      <div><label>Avantaj (TR)</label><textarea data-f="benefit_tr" rows="1">${esc(t.benefit_tr)}</textarea></div>
+      <div><label>Avantaj (EN)</label><textarea data-f="benefit_en" rows="1">${esc(t.benefit_en)}</textarea></div></div>`).join('')}</div>
     <div class="card grid2"><div><label for="w">Hesap dönemi (ay)</label><input id="w" type="number" min="1" max="36" value="${st.window_months}"></div>
       <div><label for="wa">Salon WhatsApp numarası (randevu butonu)</label><input id="wa" inputmode="tel" value="${esc(st.whatsapp_phone || '')}" placeholder="05xx xxx xx xx"></div>
       <div><label for="nu">"Seviye atlamaya yakın" sınırı ₺</label><input id="nu" type="number" min="0" value="${esc(st.near_upgrade_try)}"></div>
@@ -267,6 +269,8 @@ async function pageRules() {
       <div><label for="rms">Hediye için en az ilk harcama ₺</label><input id="rms" type="number" min="0" value="${esc(st.referral_min_spend)}"></div>
       <div><label for="rvd">Hediyeler kaç gün geçerli</label><input id="rvd" type="number" min="1" max="365" value="${esc(st.referral_valid_days)}"></div></div></div>
     <button class="btn gold" style="justify-self:start">Kaydet</button></form>`;
+  const grow = (el) => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; };
+  $$('.tier-ed textarea').forEach((el) => { grow(el); el.addEventListener('input', () => grow(el)); });
   $('#rf').onsubmit = (e) => { e.preventDefault();
     const tiers = $$('[data-key]').map((tr) => ({ key: tr.dataset.key, min_spend: $('[data-f=min_spend]', tr).value, discount_percent: $('[data-f=discount_percent]', tr).value,
       benefit_tr: $('[data-f=benefit_tr]', tr).value, benefit_en: $('[data-f=benefit_en]', tr).value, active: $('[data-f=active]', tr).checked }));
