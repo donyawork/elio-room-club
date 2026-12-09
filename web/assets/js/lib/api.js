@@ -56,6 +56,9 @@ export function connect(app) {
     reverseCredit: (entryId) => rpc('staff_credit_reverse', { p_entry: entryId }),
     useGift: (id) => rpc('staff_gift_use', { p_gift: id }),
     undoGift: (id) => rpc('staff_gift_undo', { p_gift: id }),
+    giftLookup: (code) => rpc('staff_gift_lookup', { p_code: code }),
+    giftActivate: (code, amount) => rpc('staff_gift_activate', { p_code: code, p_amount: amount, p_op_id: crypto.randomUUID() }),
+    giftRedeem: (code, amount, note) => rpc('staff_gift_redeem', { p_code: code, p_amount: amount, p_op_id: crypto.randomUUID(), p_note: note || null }),
     assignCard: (id, code) => rpc('staff_card_assign', { p_customer: id, p_code: code }),
     revokeCard: (code) => rpc('staff_card_revoke', { p_code: code }),
     // admin
@@ -71,6 +74,11 @@ export function connect(app) {
     generateCards: (n) => rpc('admin_generate_cards', { p_count: n }),
     cards: (batch) => rpc('admin_cards', { p_batch: batch ?? null }),
     issueGift: (id, tr, en, expires, kind) => rpc('admin_issue_gift', { p_customer: id, p_title_tr: tr, p_title_en: en || null, p_expires: expires || null, p_kind: kind || 'manual' }),
+    giftOverview: (filter, q) => rpc('admin_gift_overview', { p_filter: filter || 'all', p_q: q || null }),
+    giftRegister: (codes, batch) => rpc('admin_gift_register', { p_codes: codes, p_batch: batch || null }),
+    giftGenerate: (n, batch) => rpc('admin_gift_generate', { p_count: n, p_batch: batch || null }),
+    giftReverse: (tx) => rpc('admin_gift_reverse', { p_tx: tx }),
+    giftValidity: (months) => rpc('admin_gift_set_validity', { p_months: months }),
     staffList: () => rpc('admin_staff_list'),
     saveStaff: (phone, name, role, active) => rpc('admin_staff_save', { p_phone: phone, p_full_name: name, p_role: role, p_active: active }),
   };

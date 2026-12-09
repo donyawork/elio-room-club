@@ -66,3 +66,9 @@
   .svc-ed + .svc-ed .f > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .svc-ed.new .f > span, .svc-ed:first-child .f > span { position: static; width: auto; height: auto; clip: auto; }
 }
+
+/* Gift cards */
+.gift-detail { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.gift-qr { width: 150px; flex-shrink: 0; padding: 10px; background: #fff; border-radius: 12px; }
+.gift-qr svg { width: 100%; height: auto; display: block; }
+.gift-quick { gap: 6px; }

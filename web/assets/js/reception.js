@@ -7,7 +7,8 @@ import { requireStaff, staffHeader, bindLogout } from './lib/staff-auth.js';
 const api = connect('staff');
 const root = $('#app');
 const fail = (e) => toast(errorText(e), { kind: 'error' });
-let current = null, results = [], searchSeq = 0;
+let current = null, results = [], searchSeq = 0, gift = null;
+const looksLikeCode = (t) => /^[A-Za-z0-9*\-]{6,40}$/.test(t.trim()) && /\d/.test(t);
 
 const me = await requireStaff(api, root, { title: 'Resepsiyon girişi' });
 render();
@@ -16,7 +17,7 @@ function render() {
   root.innerHTML = `${staffHeader(me, api, 'Resepsiyon')}
   <div class="wrap"><div class="cols">
     <div>
-      <div class="row" style="flex-wrap:nowrap"><input class="search grow" id="q" placeholder="QR okut veya telefon, isim, üye no yaz" autocomplete="off" aria-label="Müşteri ara">
+      <div class="row" style="flex-wrap:nowrap"><input class="search grow" id="q" placeholder="QR okut veya telefon, isim, üye no, kart kodu yaz" autocomplete="off" aria-label="Müşteri ara">
         <button class="btn ghost" id="cam" hidden title="Kamerayla QR okut" aria-label="Kamerayla QR okut">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M7 12h10"/></svg></button></div>
       <p class="note" style="margin:8px 2px 0">USB QR okuyucu klavye gibi yazar; imleç bu kutudayken kartı okutmak yeterli.</p>
@@ -39,29 +40,33 @@ function render() {
   q.addEventListener('keydown', async (e) => {
     if (e.key !== 'Enter') return;
     clearTimeout(timer); await search(q.value);
-    if (results.length === 1) openCustomer(results[0].id);
+    if (gift && !results.length) renderGift(gift);
+    else if (results.length === 1) openCustomer(results[0].id);
   });
-  $('#res').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) openCustomer(b.dataset.id); });
+  $('#res').addEventListener('click', (e) => {
+    const gb = e.target.closest('[data-giftcode]'); if (gb && gift) return renderGift(gift);
+    const b = e.target.closest('[data-id]'); if (b) openCustomer(b.dataset.id);
+  });
   $('#nc').onsubmit = createCustomer;
   if ('BarcodeDetector' in window && navigator.mediaDevices?.getUserMedia) { $('#cam').hidden = false; $('#cam').onclick = scanWithCamera; }
 }
 
 async function search(text) {
   const seq = ++searchSeq, box = $('#res');
-  if (text.trim().length < 2) { box.innerHTML = ''; results = []; return; }
+  if (text.trim().length < 2) { box.innerHTML = ''; results = []; gift = null; return; }
   try {
-    const r = await api.search(text);
+    const [r, g] = await Promise.all([api.search(text), looksLikeCode(text) ? api.giftLookup(text).catch(() => null) : null]);
     if (seq !== searchSeq) return;
-    results = r.results;
-    box.innerHTML = results.map((c) => `<button data-id="${esc(c.id)}" ${current === c.id ? 'aria-current="true"' : ''}><span class="dot tier-${esc(c.tier || 'NONE')}"></span>
+    results = r.results; gift = g;
+    box.innerHTML = (g ? `<button data-giftcode="${esc(g.code)}"><span class="dot" style="background:#B8995C"></span><span class="grow"><b>Hediye kartı</b><span class="note"> · ${esc(g.code)}</span></span><span class="pill">${esc(giftStateLabel(g))}</span></button>` : '') + results.map((c) => `<button data-id="${esc(c.id)}" ${current === c.id ? 'aria-current="true"' : ''}><span class="dot tier-${esc(c.tier || 'NONE')}"></span>
       <span class="grow"><b>${esc(c.full_name)}</b><span class="note"> · ${esc(c.member_id)} · …${esc(c.phone_last4)}</span></span><span class="pill">${esc(c.tier_name || 'Üye')}</span></button>`).join('')
-      || (r.card ? `<div class="card light">Boş kart <b>${esc(r.card.code)}</b>${r.card.status === 'revoked' ? ' (iptal)' : ''}. Bağlamak için müşteriyi açıp "Kart bağla"ya basın.</div>`
+      || (g ? '' : r.card ? `<div class="card light">Boş kart <b>${esc(r.card.code)}</b>${r.card.status === 'revoked' ? ' (iptal)' : ''}. Bağlamak için müşteriyi açıp "Kart bağla"ya basın.</div>`
                  : '<p class="note">Bulunamadı. Yeni müşteri olarak ekleyebilirsiniz.</p>');
   } catch (e) { fail(e); }
 }
 
 async function openCustomer(id) {
-  current = id;
+  current = id; delete $('#profile').dataset.gift;
   $$('#res [data-id]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.id === id)));
   const p = $('#profile');
   p.innerHTML = '<div class="skeleton" style="height:320px"></div>';
@@ -142,9 +147,52 @@ async function scanWithCamera() {
     const loop = async () => {
       if (vid.hidden) return;
       const codes = await det.detect(vid).catch(() => []);
-      if (codes[0]?.rawValue) { stop(); $('#q').value = codes[0].rawValue; await search(codes[0].rawValue); if (results.length === 1) openCustomer(results[0].id); return; }
+      if (codes[0]?.rawValue) { stop(); $('#q').value = codes[0].rawValue; await search(codes[0].rawValue); if (gift && !results.length) renderGift(gift); else if (results.length === 1) openCustomer(results[0].id); return; }
       requestAnimationFrame(loop);
     };
     vid.onclick = stop; loop();
   } catch (x) { toast('Kamera açılamadı', { kind: 'error' }); }
 }
+
+// ----------------------------------------------------------------- gift cards (bearer, not tied to a customer)
+function giftStateLabel(g) {
+  return { inactive: 'Satılmamış', active: `Bakiye ${money(g.balance)}`, empty: 'Bitti', expired: 'Süresi doldu', void: 'İptal' }[g.state] || g.state;
+}
+function renderGift(g) {
+  current = null; $$('#res [data-id]').forEach((b) => b.setAttribute('aria-current', 'false'));
+  const box = $('#profile'); box.dataset.gift = g.code;
+  const kind = { activate: 'Etkinleştirildi', redeem: 'Harcandı', reverse: 'Geri alındı', void: 'İptal' };
+  const head = `<div class="row"><span class="ico-badge" style="width:46px;height:46px">${GIFT_ICON}</span>
+    <div class="grow"><div class="big">Hediye kartı</div><div class="note num">${esc(g.code)}</div></div>
+    <span class="pill gift-${esc(g.state)}" style="font-size:14px">${esc(giftStateLabel(g))}</span></div>`;
+  let body = '';
+  if (g.state === 'inactive') body = `<div class="benefit"><b>Bu kart henüz satılmadı.</b><span class="note">Satışı önce Dr Clinic'te "Hediye Kartı Satışı" olarak kaydedin, sonra tutarı yazıp etkinleştirin.</span></div>
+    <form id="ga" class="stack"><label for="gaa">Kart tutarı ₺</label>
+      <div class="row" style="flex-wrap:nowrap"><input id="gaa" type="number" min="1" step="1" inputmode="numeric" placeholder="örn. 2000"><button class="btn">Etkinleştir</button></div>
+      <div class="row gift-quick">${[1000, 2000, 3000, 5000].map((v) => `<button type="button" class="btn sm ghost" data-q="${v}">${money(v)}</button>`).join('')}</div></form>`;
+  else if (g.state === 'active') body = `<div class="benefit"><span class="note">Kullanılabilir bakiye</span><b style="font-size:30px">${money(g.balance)}</b>
+      <span class="note">İlk tutar ${money(g.initial_amount)} · son gün ${esc(day(g.expires_at))}</span></div>
+    <form id="gr" class="stack"><label for="gra">Harcanacak tutar ₺</label>
+      <div class="row" style="flex-wrap:nowrap"><input id="gra" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Hizmet tutarı"><button class="btn">Karttan düş</button></div>
+      <button type="button" class="link" id="grall" style="justify-self:start">Bakiyenin tamamını kullan (${money(g.balance)})</button>
+      <p class="note" style="margin:0">Dr Clinic'te ödeme türünü "Hediye Kartı" seçin. Hizmet bakiyeden pahalıysa farkı müşteri öder.</p></form>`;
+  else body = `<div class="alert">${g.state === 'empty' ? 'Kartın bakiyesi bitti; tekrar kullanılamaz.' : g.state === 'expired' ? `Kartın süresi ${esc(day(g.expires_at))} tarihinde doldu.` : 'Bu kart iptal edilmiş.'}</div>`;
+  const hist = (g.history || []).map((t) => `<div class="row note" style="justify-content:space-between;padding:5px 0;flex-wrap:nowrap">
+      <span>${esc(dateTime(t.at))} · ${kind[t.kind] || t.kind}${t.staff ? ' · ' + esc(t.staff) : ''}${t.reversed ? ' · <i>geri alındı</i>' : ''}</span>
+      <span class="num">${t.amount > 0 ? '+' : ''}${money(t.amount)}</span></div>`).join('');
+  box.innerHTML = head + body + (hist ? `<div class="card light" style="margin-top:14px"><h3>Hareketler</h3>${hist}<p class="note" style="margin:8px 0 0">Yanlış bir işlem olursa yönetici geri alabilir.</p></div>` : '');
+  const after = (r, msg) => { toast(msg); gift = r; renderGift(r); const q = $('#q'); q.value = ''; q.focus(); };
+  if (g.state === 'inactive') {
+    $$('[data-q]').forEach((b) => (b.onclick = () => { $('#gaa').value = b.dataset.q; $('#gaa').focus(); }));
+    $('#ga').onsubmit = (e) => { e.preventDefault(); const v = Number($('#gaa').value); if (!(v > 0)) return $('#gaa').focus();
+      busy($('#ga .btn:not(.ghost)'), async () => { try { after(await api.giftActivate(g.code, v), `Kart etkinleştirildi · ${money(v)}`); } catch (x) { fail(x); } }); };
+    setTimeout(() => $('#gaa')?.focus(), 250); // after the scanner's Enter has finished
+  }
+  if (g.state === 'active') {
+    $('#grall').onclick = () => { $('#gra').value = g.balance; $('#gra').focus(); };
+    $('#gr').onsubmit = (e) => { e.preventDefault(); const v = Number($('#gra').value); if (!(v > 0)) return $('#gra').focus();
+      busy($('#gr .btn'), async () => { try { const r = await api.giftRedeem(g.code, v); after(r, `${money(v)} karttan düşüldü · kalan ${money(r.balance)}`); } catch (x) { fail(x); } }); };
+    setTimeout(() => $('#gra')?.focus(), 250);
+  }
+}
+const GIFT_ICON = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8" width="17" height="12" rx="1.5"/><path d="M2.5 8h19v3.5h-19zM12 8v12M12 8c-1.6-3.2-5.5-3.4-5.5-1 0 1.4 2.7 1 5.5 1zm0 0c1.6-3.2 5.5-3.4 5.5-1 0 1.4-2.7 1-5.5 1z"/></svg>';

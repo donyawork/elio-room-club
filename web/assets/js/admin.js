@@ -1,7 +1,7 @@
 // ELIO ROOM Club — admin panel
 import { icon, ICONS } from './lib/icons.js';
 import { connect } from './lib/api.js';
-import { $, $$, esc, money, day, dateTime, prettyPhone, toast, busy } from './lib/util.js';
+import { $, $$, esc, money, day, dateTime, prettyPhone, toast, busy, qrSvg } from './lib/util.js';
 import { errorText } from './lib/errors.js';
 import { requireStaff, staffHeader, bindLogout } from './lib/staff-auth.js';
 import { KINDS, readFile, readText, mapColumns, toRows } from './lib/importer.js';
@@ -15,7 +15,7 @@ const me = await requireStaff(api, root, { title: 'Yönetim girişi', minRole: '
 
 const PAGES = [
   ['ozet', 'Özet', pageDashboard], ['raporlar', 'Raporlar', pageReports], ['iceaktar', 'Dr Clinic içe aktar', pageImport], ['musteriler', 'Müşteriler', pageCustomers],
-  ['hizmetler', 'Hizmetler', pageServices], ['kurallar', 'Kurallar', pageRules], ['kartlar', 'Kartlar', pageCards], ['personel', 'Personel', pageStaff],
+  ['hizmetler', 'Hizmetler', pageServices], ['kurallar', 'Kurallar', pageRules], ['kartlar', 'Kartlar', pageCards], ['hediye', 'Hediye kartları', pageGiftCards], ['personel', 'Personel', pageStaff],
 ];
 root.innerHTML = `${staffHeader(me, api, 'Yönetim')}<div class="wrap"><nav class="navtabs" id="nav">${PAGES.map(([k, l]) => `<a href="#${k}" data-k="${k}">${l}</a>`).join('')}</nav><section id="page"></section></div>`;
 bindLogout(api);
@@ -306,6 +306,71 @@ async function pageCards() {
       <div class="codes" style="margin-top:12px">${cards.map((k) => `${esc(k.code)}  ${k.status === 'stock' ? 'boşta' : k.status === 'assigned' ? 'bağlı · ' + esc(k.customer || '') : 'iptal'}`).join('\n')}</div>`;
   }
   function bindCopy(cards) { const b = $('#cp'); if (b) b.onclick = () => navigator.clipboard.writeText('kod\n' + cards.filter((k) => k.status === 'stock').map((k) => k.code).join('\n')).then(() => toast('Boştaki kodlar kopyalandı')); }
+}
+
+// ----------------------------------------------------------------- gift cards
+async function pageGiftCards() {
+  let filter = sessionStorage.getItem('elio-gift-f') || 'all', q = '';
+  const o = await api.giftOverview(filter, q), t = o.totals;
+  const FIL = [['all', 'Tümü'], ['inactive', 'Satılmamış'], ['active', 'Etkin'], ['empty', 'Bitti'], ['expired', 'Süresi doldu']];
+  const ST = { inactive: 'Satılmamış', active: 'Etkin', empty: 'Bitti', expired: 'Süresi doldu', void: 'İptal' };
+  page.innerHTML = `<h1>Hediye kartları</h1><p class="note" style="margin:0 0 18px;max-width:72ch">Kişiye bağlı değildir; kartı getiren kullanır. Kart satılana kadar değersizdir: resepsiyon satışta okutup tutarı yazarak etkinleştirir, sonra her ziyarette harcanan tutarı düşer.</p>
+    <div class="kpis">${[['Satılan tutar', money(t.sold_amount)], ['Harcanan', money(o.spent)], ['Kartlarda kalan', money(t.outstanding)], ['Etkin kart', t.active], ['Satılmamış kart', t.inactive], ['30 gün içinde dolacak', t.expiring_soon]]
+      .map(([l, v]) => `<div class="kpi"><span class="note">${l}</span><b>${v}</b></div>`).join('')}</div>
+    <div class="grid2" style="margin-top:16px">
+      <div class="card"><h2>Kart ekle</h2>
+        <p class="note" style="margin:0 0 10px">Matbaanın verdiği kodları yapıştırın (her satıra bir kod) ya da kartları tek tek okutun. Kayıtlı kodlar atlanır.</p>
+        <form id="gr" class="stack"><textarea id="grc" rows="5" placeholder="ABC12345&#10;ABC12346&#10;…" aria-label="Kart kodları"></textarea>
+          <div class="row" style="flex-wrap:nowrap"><input id="grb" placeholder="Parti adı (isteğe bağlı)" aria-label="Parti adı"><button class="btn">Kaydet</button></div></form>
+        <details style="margin-top:14px"><summary class="link">Kodları sistem üretsin (matbaaya verilecek)</summary>
+          <form id="gg" class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="ggn" type="number" min="1" max="2000" value="100" style="max-width:120px" aria-label="Adet"><button class="btn ghost">Kod üret</button></form>
+          <div id="ggo"></div></details></div>
+      <div class="card"><h2>Geçerlilik süresi</h2><p class="note" style="margin:0 0 10px">Etkinleştirildiği günden itibaren. Değişiklik sadece bundan sonra etkinleştirilen kartlara uygulanır.</p>
+        <form id="gv" class="row" style="flex-wrap:nowrap"><select id="gvm" aria-label="Geçerlilik süresi">${[6, 12, 24, 36, 60].map((m) => `<option value="${m}" ${m === o.valid_months ? 'selected' : ''}>${m < 12 ? m + ' ay' : m / 12 + ' yıl'}</option>`).join('')}</select><button class="btn ghost">Kaydet</button></form>
+        <h3 style="margin-top:18px">Resepsiyonda kullanım</h3><p class="note" style="margin:0">Kart, müşteri arama kutusunda okutulur ya da kodu yazılır. Satış ve ödeme ayrıca Dr Clinic'e "Hediye Kartı" olarak girilir.</p></div>
+    </div>
+    <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Kartlar</h2>
+      <div class="seg" id="gf">${FIL.map(([k, l]) => `<button data-f="${k}" aria-pressed="${k === filter}">${l}</button>`).join('')}</div></div>
+      <input id="gq" class="search" placeholder="Kod ara" style="margin:12px 0" aria-label="Kod ara" autocomplete="off">
+      <div id="gl"></div></div>
+    <div class="card" id="gd" style="margin-top:16px" hidden></div>`;
+  const list = (cards) => { $('#gl').innerHTML = cards.length ? `<div class="scroll mini"><table><thead><tr><th>Kod</th><th>Durum</th><th class="r">İlk tutar</th><th class="r">Bakiye</th><th>Etkinleştirme</th><th>Son gün</th></tr></thead><tbody>${cards.map((g) =>
+    `<tr><td><button class="link num" data-g="${esc(g.code)}">${esc(g.code)}</button></td><td><span class="pill">${ST[g.state] || g.state}</span></td><td class="r num">${g.initial_amount ? money(g.initial_amount) : '—'}</td><td class="r num">${g.state === 'inactive' ? '—' : money(g.balance)}</td>
+      <td>${g.activated_at ? esc(day(g.activated_at)) + (g.activated_by ? ' · ' + esc(g.activated_by) : '') : '—'}</td><td>${g.expires_at ? esc(day(g.expires_at)) : '—'}</td></tr>`).join('')}</tbody></table></div>`
+    : '<p class="note" style="margin:0">Kart yok.</p>'; };
+  list(o.cards);
+  const refresh = async () => { try { list((await api.giftOverview(filter, q)).cards); } catch (x) { fail(x); } };
+  $('#gf').onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; sessionStorage.setItem('elio-gift-f', filter);
+    $$('#gf button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); refresh(); };
+  let tm; $('#gq').oninput = (e) => { clearTimeout(tm); tm = setTimeout(() => { q = e.target.value; refresh(); }, 250); };
+  $('#gr').onsubmit = (e) => { e.preventDefault(); const codes = $('#grc').value.split(/[\n,;\t]+/).map((x) => x.trim()).filter(Boolean);
+    if (!codes.length) return toast('Kod yapıştırın', { kind: 'error' });
+    busy($('#gr .btn'), async () => { try { const r = await api.giftRegister(codes, $('#grb').value); toast(`${r.added} kart eklendi${r.skipped ? ` · ${r.skipped} zaten kayıtlı` : ''}${r.invalid ? ` · ${r.invalid} geçersiz` : ''}`); route(); } catch (x) { fail(x); } }); };
+  $('#gg').onsubmit = (e) => { e.preventDefault(); busy($('#gg .btn'), async () => { try {
+    const r = await api.giftGenerate(Number($('#ggn').value));
+    $('#ggo').innerHTML = `<div class="row" style="justify-content:space-between;margin-top:12px"><b>${r.codes.length} kod üretildi</b><button class="btn ghost sm" id="ggc">Matbaa için kopyala</button></div><div class="codes" style="margin-top:8px">${r.codes.map(esc).join('\n')}</div>`;
+    $('#ggc').onclick = () => navigator.clipboard.writeText('kod\n' + r.codes.join('\n')).then(() => toast('Kodlar kopyalandı'));
+    refresh(); } catch (x) { fail(x); } }); };
+  $('#gv').onsubmit = (e) => { e.preventDefault(); busy($('#gv .btn'), async () => { try { await api.giftValidity(Number($('#gvm').value)); toast('Geçerlilik süresi kaydedildi'); } catch (x) { fail(x); } }); };
+  page.onclick = async (e) => {
+    const b = e.target.closest('[data-g]'); if (b) return detail(b.dataset.g);
+    const rv = e.target.closest('[data-rv]'); if (!rv) return;
+    if (!rv.dataset.sure) { rv.dataset.sure = '1'; rv.textContent = 'emin misiniz? tekrar basın'; return; }
+    try { const g = await api.giftReverse(Number(rv.dataset.rv)); toast('İşlem geri alındı'); show(g); refresh(); } catch (x) { fail(x); }
+  };
+  async function detail(code) { try { show(await api.giftLookup(code)); } catch (x) { fail(x); } }
+  async function show(g) {
+    const box = $('#gd'); box.hidden = false;
+    const kind = { activate: 'Etkinleştirildi', redeem: 'Harcandı', reverse: 'Geri alındı', void: 'İptal' };
+    box.innerHTML = `<div class="gift-detail"><div class="gift-qr">${await qrSvg(g.code)}</div><div class="grow">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0" class="num">${esc(g.code)}</h2><span class="pill">${ST[g.state] || g.state}</span></div>
+      <p class="note">${g.state === 'inactive' ? 'Henüz satılmadı.' : `İlk tutar ${money(g.initial_amount)} · bakiye <b>${money(g.balance)}</b> · son gün ${esc(day(g.expires_at))}`}</p>
+      ${(g.history || []).map((t) => `<div class="row note" style="justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);flex-wrap:nowrap">
+        <span>${esc(dateTime(t.at))} · ${kind[t.kind] || t.kind}${t.staff ? ' · ' + esc(t.staff) : ''}</span>
+        <span class="num">${t.amount > 0 ? '+' : ''}${money(t.amount)} ${(t.kind === 'redeem' || t.kind === 'activate') && !t.reversed ? `<button class="link" data-rv="${t.id}">geri al</button>` : t.reversed ? '<i>geri alındı</i>' : ''}</span></div>`).join('') || '<p class="note">Hareket yok.</p>'}
+    </div></div>`;
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
 }
 
 // ----------------------------------------------------------------- staff
