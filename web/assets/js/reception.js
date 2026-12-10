@@ -199,7 +199,7 @@ function renderGift(g) {
       <input id="gah" maxlength="80" autocomplete="off" placeholder="Ad soyad">
       <button class="btn">Etkinleştir</button></form>`;
   else if (g.state === 'active') body = `<div class="benefit"><span class="note">Kullanılabilir bakiye</span><b style="font-size:30px">${money(g.balance)}</b>
-      <span class="note">İlk tutar ${money(g.initial_amount)} · son gün ${esc(day(g.expires_at))}</span></div>
+      <span class="note">İlk tutar ${money(g.initial_amount)}${g.expires_at ? ` · son gün ${esc(day(g.expires_at))}` : ''}</span></div>
     ${holderRow(g)}
     <form id="gr" class="stack"><label for="gra">Harcanacak tutar ₺</label>
       <div class="row" style="flex-wrap:nowrap"><input id="gra" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Hizmet tutarı"><button class="btn">Karttan düş</button></div>

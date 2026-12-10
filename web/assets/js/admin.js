@@ -326,7 +326,7 @@ async function pageGiftCards() {
           <form id="gg" class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="ggn" type="number" min="1" max="2000" value="100" style="max-width:120px" aria-label="Adet"><button class="btn ghost">Kod üret</button></form>
           <div id="ggo"></div></details></div>
       <div class="card"><h2>Geçerlilik süresi</h2><p class="note" style="margin:0 0 10px">Etkinleştirildiği günden itibaren. Değişiklik sadece bundan sonra etkinleştirilen kartlara uygulanır.</p>
-        <form id="gv" class="row" style="flex-wrap:nowrap"><select id="gvm" aria-label="Geçerlilik süresi">${[6, 12, 24, 36, 60].map((m) => `<option value="${m}" ${m === o.valid_months ? 'selected' : ''}>${m < 12 ? m + ' ay' : m / 12 + ' yıl'}</option>`).join('')}</select><button class="btn ghost">Kaydet</button></form>
+        <form id="gv" class="row" style="flex-wrap:nowrap"><select id="gvm" aria-label="Geçerlilik süresi">${[0, 6, 12, 24, 36, 60].map((m) => `<option value="${m}" ${m === o.valid_months ? 'selected' : ''}>${m === 0 ? 'Süresiz (bitiş tarihi yok)' : m < 12 ? m + ' ay' : m / 12 + ' yıl'}</option>`).join('')}</select><button class="btn ghost">Kaydet</button></form>
         <h3 style="margin-top:18px">Resepsiyonda kullanım</h3><p class="note" style="margin:0">Kart, müşteri arama kutusunda okutulur ya da kodu yazılır. Satış ve ödeme ayrıca Dr Clinic'e "Hediye Kartı" olarak girilir.</p></div>
     </div>
     <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Kartlar</h2>
@@ -336,7 +336,7 @@ async function pageGiftCards() {
     <div class="card" id="gd" style="margin-top:16px" hidden></div>`;
   const list = (cards) => { $('#gl').innerHTML = cards.length ? `<div class="scroll mini"><table><thead><tr><th>Kod</th><th>Kime verildi</th><th>Durum</th><th class="r">İlk tutar</th><th class="r">Bakiye</th><th>Etkinleştirme</th><th>Son gün</th></tr></thead><tbody>${cards.map((g) =>
     `<tr><td><button class="link num" data-g="${esc(g.code)}">${esc(g.code)}</button></td><td>${g.holder_name ? esc(g.holder_name) : '<span class="note">—</span>'}</td><td><span class="pill">${ST[g.state] || g.state}</span></td><td class="r num">${g.initial_amount ? money(g.initial_amount) : '—'}</td><td class="r num">${g.state === 'inactive' ? '—' : money(g.balance)}</td>
-      <td>${g.activated_at ? esc(day(g.activated_at)) + (g.activated_by ? ' · ' + esc(g.activated_by) : '') : '—'}</td><td>${g.expires_at ? esc(day(g.expires_at)) : '—'}</td></tr>`).join('')}</tbody></table></div>`
+      <td>${g.activated_at ? esc(day(g.activated_at)) + (g.activated_by ? ' · ' + esc(g.activated_by) : '') : '—'}</td><td>${g.expires_at ? esc(day(g.expires_at)) : g.state === 'inactive' ? '—' : 'süresiz'}</td></tr>`).join('')}</tbody></table></div>`
     : '<p class="note" style="margin:0">Kart yok.</p>'; };
   list(o.cards);
   const refresh = async () => { try { list((await api.giftOverview(filter, q)).cards); } catch (x) { fail(x); } };
@@ -364,7 +364,7 @@ async function pageGiftCards() {
     const kind = { activate: 'Etkinleştirildi', redeem: 'Harcandı', reverse: 'Geri alındı', void: 'İptal' };
     box.innerHTML = `<div class="gift-detail"><div class="gift-qr">${await qrSvg(g.code)}</div><div class="grow">
       <div class="row" style="justify-content:space-between"><h2 style="margin:0" class="num">${esc(g.code)}</h2><span class="pill">${ST[g.state] || g.state}</span></div>
-      <p class="note">${g.holder_name ? `Kime verildi: <b>${esc(g.holder_name)}</b><br>` : ''}${g.state === 'inactive' ? 'Henüz satılmadı.' : `İlk tutar ${money(g.initial_amount)} · bakiye <b>${money(g.balance)}</b> · son gün ${esc(day(g.expires_at))}`}</p>
+      <p class="note">${g.holder_name ? `Kime verildi: <b>${esc(g.holder_name)}</b><br>` : ''}${g.state === 'inactive' ? 'Henüz satılmadı.' : `İlk tutar ${money(g.initial_amount)} · bakiye <b>${money(g.balance)}</b>${g.expires_at ? ` · son gün ${esc(day(g.expires_at))}` : ''}`}</p>
       ${(g.history || []).map((t) => `<div class="row note" style="justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);flex-wrap:nowrap">
         <span>${esc(dateTime(t.at))} · ${kind[t.kind] || t.kind}${t.staff ? ' · ' + esc(t.staff) : ''}</span>
         <span class="num">${t.amount > 0 ? '+' : ''}${money(t.amount)} ${(t.kind === 'redeem' || t.kind === 'activate') && !t.reversed ? `<button class="link" data-rv="${t.id}">geri al</button>` : t.reversed ? '<i>geri alındı</i>' : ''}</span></div>`).join('') || '<p class="note">Hareket yok.</p>'}
