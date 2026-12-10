@@ -319,7 +319,7 @@ async function pageGiftCards() {
       .map(([l, v]) => `<div class="kpi"><span class="note">${l}</span><b>${v}</b></div>`).join('')}</div>
     <div class="grid2" style="margin-top:16px">
       <div class="card"><h2>Kart ekle</h2>
-        <p class="note" style="margin:0 0 10px">Matbaanın verdiği kodları yapıştırın (her satıra bir kod) ya da kartları tek tek okutun. Kayıtlı kodlar atlanır.</p>
+        <p class="note" style="margin:0 0 10px">İsteğe bağlı: matbaanın kod listesini önceden yükleyebilirsiniz. Yüklemeseniz de olur; resepsiyon yeni bir kartı ilk okuttuğunda satışla birlikte kaydedilir.</p>
         <form id="gr" class="stack"><textarea id="grc" rows="5" placeholder="ABC12345&#10;ABC12346&#10;…" aria-label="Kart kodları"></textarea>
           <div class="row" style="flex-wrap:nowrap"><input id="grb" placeholder="Parti adı (isteğe bağlı)" aria-label="Parti adı"><button class="btn">Kaydet</button></div></form>
         <details style="margin-top:14px"><summary class="link">Kodları sistem üretsin (matbaaya verilecek)</summary>
@@ -331,11 +331,11 @@ async function pageGiftCards() {
     </div>
     <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Kartlar</h2>
       <div class="seg" id="gf">${FIL.map(([k, l]) => `<button data-f="${k}" aria-pressed="${k === filter}">${l}</button>`).join('')}</div></div>
-      <input id="gq" class="search" placeholder="Kod ara" style="margin:12px 0" aria-label="Kod ara" autocomplete="off">
+      <input id="gq" class="search" placeholder="Kod veya isim ara" style="margin:12px 0" aria-label="Kod veya isim ara" autocomplete="off">
       <div id="gl"></div></div>
     <div class="card" id="gd" style="margin-top:16px" hidden></div>`;
-  const list = (cards) => { $('#gl').innerHTML = cards.length ? `<div class="scroll mini"><table><thead><tr><th>Kod</th><th>Durum</th><th class="r">İlk tutar</th><th class="r">Bakiye</th><th>Etkinleştirme</th><th>Son gün</th></tr></thead><tbody>${cards.map((g) =>
-    `<tr><td><button class="link num" data-g="${esc(g.code)}">${esc(g.code)}</button></td><td><span class="pill">${ST[g.state] || g.state}</span></td><td class="r num">${g.initial_amount ? money(g.initial_amount) : '—'}</td><td class="r num">${g.state === 'inactive' ? '—' : money(g.balance)}</td>
+  const list = (cards) => { $('#gl').innerHTML = cards.length ? `<div class="scroll mini"><table><thead><tr><th>Kod</th><th>Kime verildi</th><th>Durum</th><th class="r">İlk tutar</th><th class="r">Bakiye</th><th>Etkinleştirme</th><th>Son gün</th></tr></thead><tbody>${cards.map((g) =>
+    `<tr><td><button class="link num" data-g="${esc(g.code)}">${esc(g.code)}</button></td><td>${g.holder_name ? esc(g.holder_name) : '<span class="note">—</span>'}</td><td><span class="pill">${ST[g.state] || g.state}</span></td><td class="r num">${g.initial_amount ? money(g.initial_amount) : '—'}</td><td class="r num">${g.state === 'inactive' ? '—' : money(g.balance)}</td>
       <td>${g.activated_at ? esc(day(g.activated_at)) + (g.activated_by ? ' · ' + esc(g.activated_by) : '') : '—'}</td><td>${g.expires_at ? esc(day(g.expires_at)) : '—'}</td></tr>`).join('')}</tbody></table></div>`
     : '<p class="note" style="margin:0">Kart yok.</p>'; };
   list(o.cards);
@@ -364,7 +364,7 @@ async function pageGiftCards() {
     const kind = { activate: 'Etkinleştirildi', redeem: 'Harcandı', reverse: 'Geri alındı', void: 'İptal' };
     box.innerHTML = `<div class="gift-detail"><div class="gift-qr">${await qrSvg(g.code)}</div><div class="grow">
       <div class="row" style="justify-content:space-between"><h2 style="margin:0" class="num">${esc(g.code)}</h2><span class="pill">${ST[g.state] || g.state}</span></div>
-      <p class="note">${g.state === 'inactive' ? 'Henüz satılmadı.' : `İlk tutar ${money(g.initial_amount)} · bakiye <b>${money(g.balance)}</b> · son gün ${esc(day(g.expires_at))}`}</p>
+      <p class="note">${g.holder_name ? `Kime verildi: <b>${esc(g.holder_name)}</b><br>` : ''}${g.state === 'inactive' ? 'Henüz satılmadı.' : `İlk tutar ${money(g.initial_amount)} · bakiye <b>${money(g.balance)}</b> · son gün ${esc(day(g.expires_at))}`}</p>
       ${(g.history || []).map((t) => `<div class="row note" style="justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);flex-wrap:nowrap">
         <span>${esc(dateTime(t.at))} · ${kind[t.kind] || t.kind}${t.staff ? ' · ' + esc(t.staff) : ''}</span>
         <span class="num">${t.amount > 0 ? '+' : ''}${money(t.amount)} ${(t.kind === 'redeem' || t.kind === 'activate') && !t.reversed ? `<button class="link" data-rv="${t.id}">geri al</button>` : t.reversed ? '<i>geri alındı</i>' : ''}</span></div>`).join('') || '<p class="note">Hareket yok.</p>'}

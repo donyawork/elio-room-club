@@ -40,11 +40,11 @@ function render() {
   q.addEventListener('keydown', async (e) => {
     if (e.key !== 'Enter') return;
     clearTimeout(timer); await search(q.value);
-    if (gift && !results.length) renderGift(gift);
-    else if (results.length === 1) openCustomer(results[0].id);
+    openBest(q.value);
   });
   $('#res').addEventListener('click', (e) => {
     const gb = e.target.closest('[data-giftcode]'); if (gb && gift) return renderGift(gift);
+    const nb = e.target.closest('[data-newgift]'); if (nb) return renderGift({ code: nb.dataset.newgift, state: 'new' });
     const b = e.target.closest('[data-id]'); if (b) openCustomer(b.dataset.id);
   });
   $('#nc').onsubmit = createCustomer;
@@ -60,9 +60,15 @@ async function search(text) {
     results = r.results; gift = g;
     box.innerHTML = (g ? `<button data-giftcode="${esc(g.code)}"><span class="dot" style="background:#B8995C"></span><span class="grow"><b>Hediye kartı</b><span class="note"> · ${esc(g.code)}</span></span><span class="pill">${esc(giftStateLabel(g))}</span></button>` : '') + results.map((c) => `<button data-id="${esc(c.id)}" ${current === c.id ? 'aria-current="true"' : ''}><span class="dot tier-${esc(c.tier || 'NONE')}"></span>
       <span class="grow"><b>${esc(c.full_name)}</b><span class="note"> · ${esc(c.member_id)} · …${esc(c.phone_last4)}</span></span><span class="pill">${esc(c.tier_name || 'Üye')}</span></button>`).join('')
-      || (g ? '' : r.card ? `<div class="card light">Boş kart <b>${esc(r.card.code)}</b>${r.card.status === 'revoked' ? ' (iptal)' : ''}. Bağlamak için müşteriyi açıp "Kart bağla"ya basın.</div>`
+      || (g ? '' : !r.card && looksLikeCode(text) && /[A-Za-z]/.test(text) ? `<button data-newgift="${esc(text.trim())}"><span class="dot" style="background:#B8995C"></span><span class="grow"><b>Kayıtlı olmayan kod</b><span class="note"> · yeni hediye kartı olarak sat</span></span></button>` : r.card ? `<div class="card light">Boş kart <b>${esc(r.card.code)}</b>${r.card.status === 'revoked' ? ' (iptal)' : ''}. Bağlamak için müşteriyi açıp "Kart bağla"ya basın.</div>`
                  : '<p class="note">Bulunamadı. Yeni müşteri olarak ekleyebilirsiniz.</p>');
   } catch (e) { fail(e); }
+}
+
+function openBest(text) {
+  if (gift && !results.length) return renderGift(gift);
+  if (results.length === 1) return openCustomer(results[0].id);
+  if (!results.length && $('#res [data-newgift]')) renderGift({ code: text.trim(), state: 'new' });
 }
 
 async function openCustomer(id) {
@@ -166,7 +172,7 @@ async function scanWithCamera() {
     const loop = async () => {
       if (vid.hidden) return;
       const text = await read(vid).catch(() => null);
-      if (text) { stop(); $('#q').value = text; await search(text); if (gift && !results.length) renderGift(gift); else if (results.length === 1) openCustomer(results[0].id); return; }
+      if (text) { stop(); $('#q').value = text; await search(text); openBest(text); return; }
       setTimeout(loop, 120);
     };
     vid.onclick = stop; loop();
@@ -175,7 +181,7 @@ async function scanWithCamera() {
 
 // ----------------------------------------------------------------- gift cards (bearer, not tied to a customer)
 function giftStateLabel(g) {
-  return { inactive: 'Satılmamış', active: `Bakiye ${money(g.balance)}`, empty: 'Bitti', expired: 'Süresi doldu', void: 'İptal' }[g.state] || g.state;
+  return { new: 'Yeni kart', inactive: 'Satılmamış', active: `Bakiye ${money(g.balance)}`, empty: 'Bitti', expired: 'Süresi doldu', void: 'İptal' }[g.state] || g.state;
 }
 function renderGift(g) {
   current = null; $$('#res [data-id]').forEach((b) => b.setAttribute('aria-current', 'false'));
@@ -185,26 +191,31 @@ function renderGift(g) {
     <div class="grow"><div class="big">Hediye kartı</div><div class="note num">${esc(g.code)}</div></div>
     <span class="pill gift-${esc(g.state)}" style="font-size:14px">${esc(giftStateLabel(g))}</span></div>`;
   let body = '';
-  if (g.state === 'inactive') body = `<div class="benefit"><b>Bu kart henüz satılmadı.</b><span class="note">Satışı önce Dr Clinic'te "Hediye Kartı Satışı" olarak kaydedin, sonra tutarı yazıp etkinleştirin.</span></div>
+  if (g.state === 'inactive' || g.state === 'new') body = `<div class="benefit"><b>${g.state === 'new' ? 'Bu kart ilk kez okutuldu.' : 'Bu kart henüz satılmadı.'}</b><span class="note">${g.state === 'new' ? 'Etkinleştirince sisteme kaydedilir. ' : ''}Satışı önce Dr Clinic'te "Hediye Kartı Satışı" olarak kaydedin, sonra tutarı yazıp etkinleştirin.</span></div>
     <form id="ga" class="stack"><label for="gaa">Kart tutarı ₺</label>
-      <div class="row" style="flex-wrap:nowrap"><input id="gaa" type="number" min="1" step="1" inputmode="numeric" placeholder="örn. 2000"><button class="btn">Etkinleştir</button></div>
-      <div class="row gift-quick">${[1000, 2000, 3000, 5000].map((v) => `<button type="button" class="btn sm ghost" data-q="${v}">${money(v)}</button>`).join('')}</div></form>`;
+      <input id="gaa" type="number" min="1" step="1" inputmode="numeric" placeholder="örn. 2000">
+      <div class="row gift-quick">${[1000, 2000, 3000, 5000].map((v) => `<button type="button" class="btn sm ghost" data-q="${v}">${money(v)}</button>`).join('')}</div>
+      <label for="gah">Kime verildi <span class="note">(isteğe bağlı)</span></label>
+      <input id="gah" maxlength="80" autocomplete="off" placeholder="Ad soyad">
+      <button class="btn">Etkinleştir</button></form>`;
   else if (g.state === 'active') body = `<div class="benefit"><span class="note">Kullanılabilir bakiye</span><b style="font-size:30px">${money(g.balance)}</b>
       <span class="note">İlk tutar ${money(g.initial_amount)} · son gün ${esc(day(g.expires_at))}</span></div>
+    ${holderRow(g)}
     <form id="gr" class="stack"><label for="gra">Harcanacak tutar ₺</label>
       <div class="row" style="flex-wrap:nowrap"><input id="gra" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Hizmet tutarı"><button class="btn">Karttan düş</button></div>
       <button type="button" class="link" id="grall" style="justify-self:start">Bakiyenin tamamını kullan (${money(g.balance)})</button>
       <p class="note" style="margin:0">Dr Clinic'te ödeme türünü "Hediye Kartı" seçin. Hizmet bakiyeden pahalıysa farkı müşteri öder.</p></form>`;
-  else body = `<div class="alert">${g.state === 'empty' ? 'Kartın bakiyesi bitti; tekrar kullanılamaz.' : g.state === 'expired' ? `Kartın süresi ${esc(day(g.expires_at))} tarihinde doldu.` : 'Bu kart iptal edilmiş.'}</div>`;
+  else body = holderRow(g) + `<div class="alert">${g.state === 'empty' ? 'Kartın bakiyesi bitti; tekrar kullanılamaz.' : g.state === 'expired' ? `Kartın süresi ${esc(day(g.expires_at))} tarihinde doldu.` : 'Bu kart iptal edilmiş.'}</div>`;
   const hist = (g.history || []).map((t) => `<div class="row note" style="justify-content:space-between;padding:5px 0;flex-wrap:nowrap">
       <span>${esc(dateTime(t.at))} · ${kind[t.kind] || t.kind}${t.staff ? ' · ' + esc(t.staff) : ''}${t.reversed ? ' · <i>geri alındı</i>' : ''}</span>
       <span class="num">${t.amount > 0 ? '+' : ''}${money(t.amount)}</span></div>`).join('');
   box.innerHTML = head + body + (hist ? `<div class="card light" style="margin-top:14px"><h3>Hareketler</h3>${hist}<p class="note" style="margin:8px 0 0">Yanlış bir işlem olursa yönetici geri alabilir.</p></div>` : '');
   const after = (r, msg) => { toast(msg); gift = r; renderGift(r); const q = $('#q'); q.value = ''; q.focus(); };
-  if (g.state === 'inactive') {
+  bindHolder(g, after);
+  if (g.state === 'inactive' || g.state === 'new') {
     $$('[data-q]').forEach((b) => (b.onclick = () => { $('#gaa').value = b.dataset.q; $('#gaa').focus(); }));
     $('#ga').onsubmit = (e) => { e.preventDefault(); const v = Number($('#gaa').value); if (!(v > 0)) return $('#gaa').focus();
-      busy($('#ga .btn:not(.ghost)'), async () => { try { after(await api.giftActivate(g.code, v), `Kart etkinleştirildi · ${money(v)}`); } catch (x) { fail(x); } }); };
+      busy($('#ga > .btn'), async () => { try { after(await api.giftSell(g.code, v, $('#gah').value, g.state === 'new'), `Kart etkinleştirildi · ${money(v)}`); } catch (x) { fail(x); } }); };
     setTimeout(() => $('#gaa')?.focus(), 250); // after the scanner's Enter has finished
   }
   if (g.state === 'active') {
@@ -213,5 +224,18 @@ function renderGift(g) {
       busy($('#gr .btn'), async () => { try { const r = await api.giftRedeem(g.code, v); after(r, `${money(v)} karttan düşüldü · kalan ${money(r.balance)}`); } catch (x) { fail(x); } }); };
     setTimeout(() => $('#gra')?.focus(), 250);
   }
+}
+function holderRow(g) {
+  return `<div class="row" id="gh" style="margin:-2px 0 14px;flex-wrap:nowrap"><span class="note">Kime verildi:</span>
+    <b class="grow" style="font-weight:600">${g.holder_name ? esc(g.holder_name) : '<span class="note">yazılmadı</span>'}</b><button type="button" class="link" id="ghe">${g.holder_name ? 'değiştir' : 'ekle'}</button></div>`;
+}
+function bindHolder(g, after) {
+  const e = $('#ghe'); if (!e) return;
+  e.onclick = () => {
+    $('#gh').innerHTML = `<input id="ghi" maxlength="80" value="${esc(g.holder_name || '')}" placeholder="Ad soyad" aria-label="Kime verildi" style="min-height:40px"><button type="button" class="btn sm" id="ghs">Kaydet</button>`;
+    $('#ghi').focus();
+    const save = () => busy($('#ghs'), async () => { try { after(await api.giftSetHolder(g.code, $('#ghi').value), 'İsim kaydedildi'); } catch (x) { fail(x); } });
+    $('#ghs').onclick = save; $('#ghi').onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); save(); } };
+  };
 }
 const GIFT_ICON = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8" width="17" height="12" rx="1.5"/><path d="M2.5 8h19v3.5h-19zM12 8v12M12 8c-1.6-3.2-5.5-3.4-5.5-1 0 1.4 2.7 1 5.5 1zm0 0c1.6-3.2 5.5-3.4 5.5-1 0 1.4-2.7 1-5.5 1z"/></svg>';
