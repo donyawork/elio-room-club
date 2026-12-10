@@ -8,7 +8,7 @@ const api = connect('staff');
 const root = $('#app');
 const fail = (e) => toast(errorText(e), { kind: 'error' });
 let current = null, results = [], searchSeq = 0, gift = null;
-const looksLikeCode = (t) => /^[A-Za-z0-9*\-]{6,40}$/.test(t.trim()) && /\d/.test(t);
+const looksLikeCode = (t) => /^[A-Za-z0-9*\- ]{6,40}$/.test(t.trim()) && /\d/.test(t); // gift codes: 1001-KMT, 1001 kmt, 1001KMT
 
 const me = await requireStaff(api, root, { title: 'Resepsiyon girişi' });
 render();

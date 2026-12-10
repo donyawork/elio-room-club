@@ -322,7 +322,7 @@ async function pageGiftCards() {
         <p class="note" style="margin:0 0 10px">İsteğe bağlı: matbaanın kod listesini önceden yükleyebilirsiniz. Yüklemeseniz de olur; resepsiyon yeni bir kartı ilk okuttuğunda satışla birlikte kaydedilir.</p>
         <form id="gr" class="stack"><textarea id="grc" rows="5" placeholder="ABC12345&#10;ABC12346&#10;…" aria-label="Kart kodları"></textarea>
           <div class="row" style="flex-wrap:nowrap"><input id="grb" placeholder="Parti adı (isteğe bağlı)" aria-label="Parti adı"><button class="btn">Kaydet</button></div></form>
-        <details style="margin-top:14px"><summary class="link">Kodları sistem üretsin (matbaaya verilecek)</summary>
+        <details style="margin-top:14px"><summary class="link">Kodları sistem üretsin (matbaaya verilecek)</summary><p class="note" style="margin:8px 0 0">Kodlar kart numarası + 3 harf olur, örn. <b>1001-KMT</b>. Okuması ve yazması kolaydır; harfler sayesinde başka kartın kodu tahmin edilemez.</p>
           <form id="gg" class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="ggn" type="number" min="1" max="2000" value="100" style="max-width:120px" aria-label="Adet"><button class="btn ghost">Kod üret</button></form>
           <div id="ggo"></div></details></div>
       <div class="card"><h2>Geçerlilik süresi</h2><p class="note" style="margin:0 0 10px">Etkinleştirildiği günden itibaren. Değişiklik sadece bundan sonra etkinleştirilen kartlara uygulanır.</p>
