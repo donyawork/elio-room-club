@@ -48,7 +48,7 @@ function render() {
     const b = e.target.closest('[data-id]'); if (b) openCustomer(b.dataset.id);
   });
   $('#nc').onsubmit = createCustomer;
-  if ('BarcodeDetector' in window && navigator.mediaDevices?.getUserMedia) { $('#cam').hidden = false; $('#cam').onclick = scanWithCamera; }
+  if (navigator.mediaDevices?.getUserMedia) { $('#cam').hidden = false; $('#cam').onclick = scanWithCamera; }
 }
 
 async function search(text) {
@@ -137,21 +137,40 @@ async function createCustomer(e) {
   });
 }
 
+// QR from the camera. Chrome on Mac/Android has a built-in reader; everywhere else (Windows, Safari) we load jsQR (local copy).
+async function qrReader() {
+  if ('BarcodeDetector' in window) {
+    try {
+      if ((await BarcodeDetector.getSupportedFormats()).includes('qr_code')) {
+        const det = new BarcodeDetector({ formats: ['qr_code'] });
+        return async (vid) => (await det.detect(vid).catch(() => []))[0]?.rawValue;
+      }
+    } catch { /* fall through */ }
+  }
+  if (!window.jsQR) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/assets/vendor/jsQR.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  return async (vid) => {
+    const w = vid.videoWidth, h = vid.videoHeight; if (!w) return null;
+    const k = Math.min(1, 720 / Math.max(w, h)); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+    cx.drawImage(vid, 0, 0, cv.width, cv.height);
+    return window.jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, { inversionAttempts: 'attemptBoth' })?.data;
+  };
+}
+
 async function scanWithCamera() {
   const vid = $('#vid');
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const [stream, read] = await Promise.all([navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } }), qrReader()]);
     vid.srcObject = stream; vid.hidden = false; await vid.play();
-    const det = new BarcodeDetector({ formats: ['qr_code'] });
-    const stop = () => { stream.getTracks().forEach((t) => t.stop()); vid.hidden = true; };
+    const stop = () => { stream.getTracks().forEach((t) => t.stop()); vid.hidden = true; $('#q').focus(); };
     const loop = async () => {
       if (vid.hidden) return;
-      const codes = await det.detect(vid).catch(() => []);
-      if (codes[0]?.rawValue) { stop(); $('#q').value = codes[0].rawValue; await search(codes[0].rawValue); if (gift && !results.length) renderGift(gift); else if (results.length === 1) openCustomer(results[0].id); return; }
-      requestAnimationFrame(loop);
+      const text = await read(vid).catch(() => null);
+      if (text) { stop(); $('#q').value = text; await search(text); if (gift && !results.length) renderGift(gift); else if (results.length === 1) openCustomer(results[0].id); return; }
+      setTimeout(loop, 120);
     };
     vid.onclick = stop; loop();
-  } catch (x) { toast('Kamera açılamadı', { kind: 'error' }); }
+  } catch (x) { toast('Kamera açılamadı. Tarayıcıda kamera iznini kontrol edin.', { kind: 'error' }); }
 }
 
 // ----------------------------------------------------------------- gift cards (bearer, not tied to a customer)
