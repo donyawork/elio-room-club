@@ -7,7 +7,7 @@ import { requireStaff, staffHeader, bindLogout } from './lib/staff-auth.js';
 const api = connect('staff');
 const root = $('#app');
 const fail = (e) => toast(errorText(e), { kind: 'error' });
-let current = null, results = [], searchSeq = 0, gift = null;
+let current = null, results = [], searchSeq = 0, gift = null, packMode = false;
 const looksLikeCode = (t) => /^[A-Za-z0-9*\- ]{6,40}$/.test(t.trim()) && /\d/.test(t); // gift codes: 1001-KMT, 1001 kmt, 1001KMT
 
 const me = await requireStaff(api, root, { title: 'Resepsiyon girişi' });
@@ -48,7 +48,7 @@ function render() {
     const b = e.target.closest('[data-id]'); if (b) openCustomer(b.dataset.id);
   });
   $('#nc').onsubmit = createCustomer;
-  if (navigator.mediaDevices?.getUserMedia) { $('#cam').hidden = false; $('#cam').onclick = scanWithCamera; }
+  if (navigator.mediaDevices?.getUserMedia) { $('#cam').hidden = false; $('#cam').onclick = () => scanWithCamera(); }
 }
 
 async function search(text) {
@@ -58,7 +58,7 @@ async function search(text) {
     const [r, g] = await Promise.all([api.search(text), looksLikeCode(text) ? api.giftLookup(text).catch(() => null) : null]);
     if (seq !== searchSeq) return;
     results = r.results; gift = g;
-    box.innerHTML = (g ? `<button data-giftcode="${esc(g.code)}"><span class="dot" style="background:#B8995C"></span><span class="grow"><b>Hediye kartı</b><span class="note"> · ${esc(g.code)}</span></span><span class="pill">${esc(giftStateLabel(g))}</span></button>` : '') + results.map((c) => `<button data-id="${esc(c.id)}" ${current === c.id ? 'aria-current="true"' : ''}><span class="dot tier-${esc(c.tier || 'NONE')}"></span>
+    box.innerHTML = (g ? `<button data-giftcode="${esc(g.code)}"><span class="dot" style="background:#B8995C"></span><span class="grow"><b>${giftTitle(g)}</b><span class="note"> · ${esc(g.code)}</span></span><span class="pill">${esc(giftStateLabel(g))}</span></button>` : '') + results.map((c) => `<button data-id="${esc(c.id)}" ${current === c.id ? 'aria-current="true"' : ''}><span class="dot tier-${esc(c.tier || 'NONE')}"></span>
       <span class="grow"><b>${esc(c.full_name)}</b><span class="note"> · ${esc(c.member_id)} · …${esc(c.phone_last4)}</span></span><span class="pill">${esc(c.tier_name || 'Üye')}</span></button>`).join('')
       || (g ? '' : !r.card && looksLikeCode(text) && /[A-Za-z]/.test(text) ? `<button data-newgift="${esc(text.trim())}"><span class="dot" style="background:#B8995C"></span><span class="grow"><b>Kayıtlı olmayan kod</b><span class="note"> · yeni hediye kartı olarak sat</span></span></button>` : r.card ? `<div class="card light">Boş kart <b>${esc(r.card.code)}</b>${r.card.status === 'revoked' ? ' (iptal)' : ''}. Bağlamak için müşteriyi açıp "Kart bağla"ya basın.</div>`
                  : '<p class="note">Bulunamadı. Yeni müşteri olarak ekleyebilirsiniz.</p>');
@@ -66,6 +66,7 @@ async function search(text) {
 }
 
 function openBest(text) {
+  packMode = false;
   if (gift && !results.length) return renderGift(gift);
   if (results.length === 1) return openCustomer(results[0].id);
   if (!results.length && $('#res [data-newgift]')) renderGift({ code: text.trim(), state: 'new' });
@@ -163,7 +164,7 @@ async function qrReader() {
   };
 }
 
-async function scanWithCamera() {
+async function scanWithCamera(onCode) {
   const vid = $('#vid');
   try {
     const [stream, read] = await Promise.all([navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } }), qrReader()]);
@@ -172,7 +173,7 @@ async function scanWithCamera() {
     const loop = async () => {
       if (vid.hidden) return;
       const text = await read(vid).catch(() => null);
-      if (text) { stop(); $('#q').value = text; await search(text); openBest(text); return; }
+      if (text) { stop(); if (typeof onCode === 'function') return onCode(text); $('#q').value = text; await search(text); openBest(text); return; }
       setTimeout(loop, 120);
     };
     vid.onclick = stop; loop();
@@ -187,8 +188,9 @@ function renderGift(g) {
   current = null; $$('#res [data-id]').forEach((b) => b.setAttribute('aria-current', 'false'));
   const box = $('#profile'); box.dataset.gift = g.code;
   const kind = { activate: 'Etkinleştirildi', redeem: 'Harcandı', reverse: 'Geri alındı', void: 'İptal' };
+  const title = giftTitle(g);
   const head = `<div class="row"><span class="ico-badge" style="width:46px;height:46px">${GIFT_ICON}</span>
-    <div class="grow"><div class="big">Hediye kartı</div><div class="note num">${esc(g.code)}</div></div>
+    <div class="grow"><div class="big">${title}</div><div class="note num">${esc(g.code)}</div></div>
     <span class="pill gift-${esc(g.state)}" style="font-size:14px">${esc(giftStateLabel(g))}</span></div>`;
   let body = '';
   if (g.state === 'inactive' || g.state === 'new') body = `<div class="benefit"><b>${g.state === 'new' ? 'Bu kart ilk kez okutuldu.' : 'Bu kart henüz satılmadı.'}</b><span class="note">${g.state === 'new' ? 'Etkinleştirince sisteme kaydedilir. ' : ''}Satışı önce Dr Clinic'te "Hediye Kartı Satışı" olarak kaydedin, sonra tutarı yazıp etkinleştirin.</span></div>
@@ -197,7 +199,28 @@ function renderGift(g) {
       <div class="row gift-quick">${[1000, 2000, 3000, 5000].map((v) => `<button type="button" class="btn sm ghost" data-q="${v}">${money(v)}</button>`).join('')}</div>
       <label for="gah">Kime verildi <span class="note">(isteğe bağlı)</span></label>
       <input id="gah" maxlength="80" autocomplete="off" placeholder="Ad soyad">
-      <button class="btn">Etkinleştir</button></form>`;
+      <button class="btn">Etkinleştir</button></form>
+    <button type="button" class="link" id="gpk" style="margin-top:14px">Bu bir davet kartı mı? → Davet paketi oluştur</button>`;
+  if ((g.state === 'inactive' || g.state === 'new') && (packMode || /^7\d{3}/.test(g.code))) body = packForm(g);
+  else if ((g.state === 'inactive' || g.state === 'new') && /^5\d{3}/.test(g.code)) body = `<div class="benefit"><b>Bu bir krem davet kartı.</b><span class="note">Krem kartlar tek başına satılmaz. Paketi oluşturmak için önce paketin <strong>yeşil kartını</strong> okutun; krem kartları orada eklersiniz.</span></div>`;
+  else if (g.state === 'inactive' || g.state === 'new') { /* sell form above */ }
+  else if (g.state === 'active' && g.kind === 'event_main') body = `<div class="benefit"><span class="note">Şimdi kullanılabilir</span><b style="font-size:30px">${money(g.usable)}</b>
+      <span class="note">Kart ${money(g.balance)}${Number(g.locked) > 0 ? ` · <strong>${money(g.locked)} kilitli</strong> (arkadaş kartları kullanılınca açılır)` : ''}${g.expires_at ? ` · son gün ${esc(lastDay(g))}` : ''}</span></div>
+    <div class="row" style="margin:-2px 0 10px"><span class="note">Davet sahibi:</span><b>${esc(g.holder_name || '')}</b></div>
+    ${friendsList(g)}
+    ${Number(g.usable) > 0 ? `<form id="gr" class="stack"><label for="gra">Harcanacak tutar ₺</label>
+      <div class="row" style="flex-wrap:nowrap"><input id="gra" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Hizmet tutarı"><button class="btn">Karttan düş</button></div>
+      <button type="button" class="link" id="grall" style="justify-self:start">Açık tutarın tamamını kullan (${money(g.usable)})</button>
+      <p class="note" style="margin:0">Kartı sadece davet sahibi kullanır; adını kontrol edin.</p></form>` : '<div class="alert">Henüz açık tutar yok. Arkadaş kartlarından biri kullanılınca 1.000 TL açılır.</div>'}`;
+  else if (g.state === 'active' && g.kind === 'event_friend') body = `<div class="benefit"><span class="note">Kullanılabilir bakiye</span><b style="font-size:30px">${money(g.balance)}</b>
+      <span class="note">Hediye eden: <strong>${esc(g.pack?.owner_name || '')}</strong>${g.expires_at ? ` · son gün ${esc(lastDay(g))}` : ''}</span></div>
+    <form id="gr" class="stack">
+      <label for="gru">Kartı kullanan kişi (ad soyad)</label><input id="gru" maxlength="80" autocomplete="off" required>
+      <label for="grp">Telefonu <span class="note">(isteğe bağlı)</span></label><input id="grp" type="tel" inputmode="tel" placeholder="05xx xxx xx xx">
+      <label for="gra">Harcanacak tutar ₺</label>
+      <div class="row" style="flex-wrap:nowrap"><input id="gra" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Hizmet tutarı"><button class="btn">Karttan düş</button></div>
+      <button type="button" class="link" id="grall" style="justify-self:start">Bakiyenin tamamını kullan (${money(g.balance)})</button>
+      <p class="note" style="margin:0">Davet sahibi kendi arkadaş kartını kullanamaz. İlk kullanımda davet sahibinin yeşil kartından 1.000 TL açılır.</p></form>`;
   else if (g.state === 'active') body = `<div class="benefit"><span class="note">Kullanılabilir bakiye</span><b style="font-size:30px">${money(g.balance)}</b>
       <span class="note">İlk tutar ${money(g.initial_amount)}${g.expires_at ? ` · son gün ${esc(day(g.expires_at))}` : ''}</span></div>
     ${holderRow(g)}
@@ -205,25 +228,75 @@ function renderGift(g) {
       <div class="row" style="flex-wrap:nowrap"><input id="gra" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Hizmet tutarı"><button class="btn">Karttan düş</button></div>
       <button type="button" class="link" id="grall" style="justify-self:start">Bakiyenin tamamını kullan (${money(g.balance)})</button>
       <p class="note" style="margin:0">Dr Clinic'te ödeme türünü "Hediye Kartı" seçin. Hizmet bakiyeden pahalıysa farkı müşteri öder.</p></form>`;
-  else body = holderRow(g) + `<div class="alert">${g.state === 'empty' ? 'Kartın bakiyesi bitti; tekrar kullanılamaz.' : g.state === 'expired' ? `Kartın süresi ${esc(day(g.expires_at))} tarihinde doldu.` : 'Bu kart iptal edilmiş.'}</div>`;
+  else body = (g.kind === 'gift' ? holderRow(g) : g.kind === 'event_main' ? friendsList(g) : '') + `<div class="alert">${g.state === 'empty' ? 'Kartın bakiyesi bitti; tekrar kullanılamaz.' : g.state === 'expired' ? `Kartın süresi doldu (son gün ${esc(lastDay(g))}).` : 'Bu kart iptal edilmiş.'}</div>`;
   const hist = (g.history || []).map((t) => `<div class="row note" style="justify-content:space-between;padding:5px 0;flex-wrap:nowrap">
-      <span>${esc(dateTime(t.at))} · ${kind[t.kind] || t.kind}${t.staff ? ' · ' + esc(t.staff) : ''}${t.reversed ? ' · <i>geri alındı</i>' : ''}</span>
+      <span>${esc(dateTime(t.at))} · ${kind[t.kind] || t.kind}${t.user_name ? ' · ' + esc(t.user_name) : ''}${t.staff ? ' · ' + esc(t.staff) : ''}${t.reversed ? ' · <i>geri alındı</i>' : ''}</span>
       <span class="num">${t.amount > 0 ? '+' : ''}${money(t.amount)}</span></div>`).join('');
   box.innerHTML = head + body + (hist ? `<div class="card light" style="margin-top:14px"><h3>Hareketler</h3>${hist}<p class="note" style="margin:8px 0 0">Yanlış bir işlem olursa yönetici geri alabilir.</p></div>` : '');
   const after = (r, msg) => { toast(msg); gift = r; renderGift(r); const q = $('#q'); q.value = ''; q.focus(); };
-  bindHolder(g, after);
+  if (g.kind === 'gift') bindHolder(g, after);
+  if ($('#gpk')) $('#gpk').onclick = () => { packMode = true; renderGift(g); };
+  if ($('#gp')) return bindPackForm(g, after);
   if (g.state === 'inactive' || g.state === 'new') {
     $$('[data-q]').forEach((b) => (b.onclick = () => { $('#gaa').value = b.dataset.q; $('#gaa').focus(); }));
     $('#ga').onsubmit = (e) => { e.preventDefault(); const v = Number($('#gaa').value); if (!(v > 0)) return $('#gaa').focus();
       busy($('#ga > .btn'), async () => { try { after(await api.giftSell(g.code, v, $('#gah').value, g.state === 'new'), `Kart etkinleştirildi · ${money(v)}`); } catch (x) { fail(x); } }); };
     setTimeout(() => $('#gaa')?.focus(), 250); // after the scanner's Enter has finished
   }
-  if (g.state === 'active') {
-    $('#grall').onclick = () => { $('#gra').value = g.balance; $('#gra').focus(); };
+  if (g.state === 'active' && $('#gr')) {
+    const max = g.kind === 'event_main' ? Number(g.usable) : Number(g.balance);
+    $('#grall').onclick = () => { $('#gra').value = max; $('#gra').focus(); };
     $('#gr').onsubmit = (e) => { e.preventDefault(); const v = Number($('#gra').value); if (!(v > 0)) return $('#gra').focus();
-      busy($('#gr .btn'), async () => { try { const r = await api.giftRedeem(g.code, v); after(r, `${money(v)} karttan düşüldü · kalan ${money(r.balance)}`); } catch (x) { fail(x); } }); };
-    setTimeout(() => $('#gra')?.focus(), 250);
+      const user = $('#gru')?.value.trim(), phone = $('#grp')?.value.trim();
+      if (g.kind === 'event_friend' && (!user || user.length < 2)) return $('#gru').focus();
+      busy($('#gr > .row .btn'), async () => { try { const r = await api.giftUse(g.code, v, user, phone); after(r, `${money(v)} karttan düşüldü · kalan ${money(r.balance)}`); } catch (x) { fail(x); } }); };
+    setTimeout(() => (g.kind === 'event_friend' ? $('#gru') : $('#gra'))?.focus(), 250);
   }
+}
+// ----------------------------------------------------------------- event packs (davet paketi)
+const lastDay = (g) => day(new Date(new Date(g.expires_at).getTime() - 1).toISOString());
+const giftTitle = (g) => ({ event_main: 'Davet kartı · yeşil', event_friend: 'Davet kartı · krem' }[g.kind] || (/^7\d{3}/.test(g.code) ? 'Davet kartı · yeşil' : /^5\d{3}/.test(g.code) ? 'Davet kartı · krem' : 'Hediye kartı'));
+function friendsList(g) {
+  const f = g.pack?.friends || [];
+  return `<div class="card light" style="margin:0 0 12px;padding:12px 14px"><b style="font-size:14px">Arkadaş kartları</b>${f.map((x) => `<div class="row note" style="justify-content:space-between;margin-top:6px;flex-wrap:nowrap">
+    <span class="num">${esc(x.code)}</span><span>${x.used ? `✓ kullanıldı${x.used_by ? ' · ' + esc(x.used_by) : ''}` : 'bekleniyor'}</span></div>`).join('')}</div>`;
+}
+const PACK_KEY = 'elio-pack-defaults';
+function packDefaults() { try { return JSON.parse(localStorage.getItem(PACK_KEY)) || {}; } catch { return {}; } }
+function packForm(g) {
+  const d = packDefaults();
+  return `<div class="benefit"><b>Davet paketi oluştur</b><span class="note">Bu kart <strong>yeşil kart</strong> (davet sahibinin) olur. Aynı pakete girecek iki <strong>krem kartı</strong> okutun, davet sahibinin adını yazın.</span></div>
+  <form id="gp" class="stack">
+    <label>Yeşil kart (sahibi)</label><input value="${esc(g.code)}" disabled class="num">
+    ${[1, 2].map((i) => `<label for="gpf${i}">Krem kart ${i}</label><div class="row" style="flex-wrap:nowrap"><input id="gpf${i}" class="num" autocomplete="off" placeholder="Kartı okutun veya kodu yazın"><button type="button" class="btn ghost sm" data-camf="gpf${i}" title="Kamera ile okut">Kamera</button></div>`).join('')}
+    <label for="gpn">Davet sahibinin adı soyadı</label><input id="gpn" maxlength="80" autocomplete="off" required>
+    <label for="gpt">Telefonu <span class="note">(önerilir: kendi krem kartını kullanmasını engeller)</span></label><input id="gpt" type="tel" inputmode="tel" placeholder="05xx xxx xx xx">
+    <div class="grid2"><div><label for="gpe">Etkinlik adı</label><input id="gpe" value="${esc(d.event || '')}" placeholder="örn. Aralık daveti"></div>
+      <div><label for="gpd">Son kullanım günü</label><input id="gpd" type="date" value="${esc(d.lastDay || '')}"></div></div>
+    <details><summary class="link">Tutarlar (yeşil ${money(d.main || 2000)} · krem ${money(d.friend || 1000)})</summary>
+      <div class="grid2" style="margin-top:8px"><div><label for="gpm">Yeşil kart ₺</label><input id="gpm" type="number" min="1" value="${d.main || 2000}"></div>
+      <div><label for="gpr">Krem kart ₺</label><input id="gpr" type="number" min="1" value="${d.friend || 1000}"></div></div></details>
+    <button class="btn">Paketi oluştur</button>
+    <button type="button" class="link" id="gpx" style="justify-self:start">Vazgeç, normal hediye kartı olarak sat</button>
+  </form>`;
+}
+function bindPackForm(g, after) {
+  $('#gpx').onclick = () => { packMode = false; renderGift(g); };
+  if (/^7\d{3}/.test(g.code)) $('#gpx').hidden = true;
+  $$('[data-camf]').forEach((b) => (b.onclick = () => scanWithCamera((text) => { const el = $('#' + b.dataset.camf); el.value = text; el.dispatchEvent(new Event('change')); (el.id === 'gpf1' ? $('#gpf2') : $('#gpn')).focus(); })));
+  // a USB scanner types the code and presses Enter: move to the next field instead of submitting
+  ['gpf1', 'gpf2'].forEach((id, i) => $('#' + id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $(i ? '#gpn' : '#gpf2').focus(); } }));
+  $('#gp').onsubmit = (e) => {
+    e.preventDefault();
+    const o = { main: g.code, friends: [$('#gpf1').value.trim(), $('#gpf2').value.trim()], name: $('#gpn').value.trim(), phone: $('#gpt').value.trim(),
+      event: $('#gpe').value.trim(), lastDay: $('#gpd').value || null, mainAmount: Number($('#gpm').value) || 2000, friendAmount: Number($('#gpr').value) || 1000 };
+    if (!o.friends[0]) return $('#gpf1').focus();
+    if (!o.friends[1]) return $('#gpf2').focus();
+    if (o.name.length < 2) return $('#gpn').focus();
+    try { localStorage.setItem(PACK_KEY, JSON.stringify({ event: o.event, lastDay: o.lastDay, main: o.mainAmount, friend: o.friendAmount })); } catch { /* private mode */ }
+    busy($('#gp > .btn'), async () => { try { const r = await api.giftPackCreate(o); packMode = false; after(r, `Paket oluşturuldu · ${o.name}`); } catch (x) { fail(x); } });
+  };
+  setTimeout(() => $('#gpf1')?.focus(), 250);
 }
 function holderRow(g) {
   return `<div class="row" id="gh" style="margin:-2px 0 14px;flex-wrap:nowrap"><span class="note">Kime verildi:</span>

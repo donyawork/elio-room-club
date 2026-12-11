@@ -317,6 +317,7 @@ async function pageGiftCards() {
   page.innerHTML = `<h1>Hediye kartları</h1><p class="note" style="margin:0 0 18px;max-width:72ch">Kişiye bağlı değildir; kartı getiren kullanır. Kart satılana kadar değersizdir: resepsiyon satışta okutup tutarı yazarak etkinleştirir, sonra her ziyarette harcanan tutarı düşer.</p>
     <div class="kpis">${[['Satılan tutar', money(t.sold_amount)], ['Harcanan', money(o.spent)], ['Kartlarda kalan', money(t.outstanding)], ['Etkin kart', t.active], ['Satılmamış kart', t.inactive], ['30 gün içinde dolacak', t.expiring_soon]]
       .map(([l, v]) => `<div class="kpi"><span class="note">${l}</span><b>${v}</b></div>`).join('')}</div>
+    <div class="card" style="margin-top:16px" id="gpacks"><h2>Davet paketleri</h2><p class="note" style="margin:0">Yükleniyor…</p></div>
     <div class="grid2" style="margin-top:16px">
       <div class="card"><h2>Kart ekle</h2>
         <p class="note" style="margin:0 0 10px">İsteğe bağlı: matbaanın kod listesini önceden yükleyebilirsiniz. Yüklemeseniz de olur; resepsiyon yeni bir kartı ilk okuttuğunda satışla birlikte kaydedilir.</p>
@@ -334,11 +335,20 @@ async function pageGiftCards() {
       <input id="gq" class="search" placeholder="Kod veya isim ara" style="margin:12px 0" aria-label="Kod veya isim ara" autocomplete="off">
       <div id="gl"></div></div>
     <div class="card" id="gd" style="margin-top:16px" hidden></div>`;
-  const list = (cards) => { $('#gl').innerHTML = cards.length ? `<div class="scroll mini"><table><thead><tr><th>Kod</th><th>Kime verildi</th><th>Durum</th><th class="r">İlk tutar</th><th class="r">Bakiye</th><th>Etkinleştirme</th><th>Son gün</th></tr></thead><tbody>${cards.map((g) =>
-    `<tr><td><button class="link num" data-g="${esc(g.code)}">${esc(g.code)}</button></td><td>${g.holder_name ? esc(g.holder_name) : '<span class="note">—</span>'}</td><td><span class="pill">${ST[g.state] || g.state}</span></td><td class="r num">${g.initial_amount ? money(g.initial_amount) : '—'}</td><td class="r num">${g.state === 'inactive' ? '—' : money(g.balance)}</td>
+  const list = (cards) => { $('#gl').innerHTML = cards.length ? `<div class="scroll mini"><table><thead><tr><th>Kod</th><th>Tür</th><th>Kime verildi</th><th>Durum</th><th class="r">İlk tutar</th><th class="r">Bakiye</th><th>Etkinleştirme</th><th>Son gün</th></tr></thead><tbody>${cards.map((g) =>
+    `<tr><td><button class="link num" data-g="${esc(g.code)}">${esc(g.code)}</button></td><td>${{ event_main: 'Davet · yeşil', event_friend: 'Davet · krem' }[g.kind] || 'Hediye'}</td><td>${g.holder_name ? esc(g.holder_name) : g.pack ? esc(g.pack.owner_name) + ' <span class="note">(paket)</span>' : '<span class="note">—</span>'}</td><td><span class="pill">${ST[g.state] || g.state}</span></td><td class="r num">${g.initial_amount ? money(g.initial_amount) : '—'}</td><td class="r num">${g.state === 'inactive' ? '—' : money(g.balance)}</td>
       <td>${g.activated_at ? esc(day(g.activated_at)) + (g.activated_by ? ' · ' + esc(g.activated_by) : '') : '—'}</td><td>${g.expires_at ? esc(day(g.expires_at)) : g.state === 'inactive' ? '—' : 'süresiz'}</td></tr>`).join('')}</tbody></table></div>`
     : '<p class="note" style="margin:0">Kart yok.</p>'; };
   list(o.cards);
+  api.giftPacks().then((packs) => {
+    const box = $('#gpacks'); if (!box) return;
+    if (!packs.length) { box.innerHTML = '<h2>Davet paketleri</h2><p class="note" style="margin:0">Henüz paket yok. Resepsiyonda paketin yeşil kartını okutunca "Davet paketi oluştur" formu açılır.</p>'; return; }
+    const came = packs.reduce((a, p) => a + Number(p.friends_came), 0), total = packs.reduce((a, p) => a + Number(p.friends_total), 0);
+    box.innerHTML = `<div class="row" style="justify-content:space-between"><h2 style="margin:0">Davet paketleri</h2><span class="note">${packs.length} paket · gelen arkadaş <b>${came} / ${total}</b></span></div>
+      <div class="scroll mini" style="margin-top:10px"><table><thead><tr><th>Davet sahibi</th><th>Telefon</th><th>Etkinlik</th><th>Yeşil kart</th><th>Gelen arkadaş</th><th class="r">Açık / kilitli</th></tr></thead><tbody>${packs.map((p) =>
+        `<tr><td>${esc(p.owner_name)}</td><td>${p.owner_phone ? esc(prettyPhone(p.owner_phone)) : '—'}</td><td>${esc(p.event || '—')}</td><td><button class="link num" data-g="${esc(p.main?.code || '')}">${esc(p.main?.code || '')}</button></td>
+         <td><b>${p.friends_came}</b> / ${p.friends_total}</td><td class="r num">${money(Math.max(Number(p.main?.balance || 0) - Number(p.main?.locked || 0), 0))} / ${money(p.main?.locked || 0)}</td></tr>`).join('')}</tbody></table></div>`;
+  }).catch(() => {});
   const refresh = async () => { try { list((await api.giftOverview(filter, q)).cards); } catch (x) { fail(x); } };
   $('#gf').onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; sessionStorage.setItem('elio-gift-f', filter);
     $$('#gf button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); refresh(); };
