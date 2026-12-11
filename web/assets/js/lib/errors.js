@@ -27,6 +27,8 @@ const MSG = {
     TITLE_REQUIRED: 'Hediye adı gerekli.',
     REFERRAL_INVALID: 'Davet kodu bulunamadı. Kontrol edin ya da boş bırakın.',
     COUNT_INVALID: 'Adet 1 ile 2000 arasında olmalı.',
+    GIFT_FULL_ONLY: 'Krem kart tek seferde, tutarın tamamıyla kullanılır.',
+    GIFT_STEP_ONLY: 'Yeşil kart 1.000 TL\'lik adımlarla kullanılır.',
     GIFT_LOCKED: 'Bu tutar henüz açılmadı. Kartın kilitli kısmı, arkadaş kartları kullanıldıkça açılır.',
     GIFT_USER_REQUIRED: 'Arkadaş kartında kartı kullanan kişinin adını yazın.',
     GIFT_OWNER_FRIEND_CARD: 'Davet sahibi kendi arkadaş kartını kullanamaz.',

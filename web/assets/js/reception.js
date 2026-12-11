@@ -207,10 +207,9 @@ function renderGift(g) {
       <span class="note">Kart ${money(g.balance)}${Number(g.locked) > 0 ? ` · <strong>${money(g.locked)} kilitli</strong> (arkadaş kartları kullanılınca açılır)` : ''}${g.expires_at ? ` · son gün ${esc(lastDay(g))}` : ''}</span></div>
     <div class="row" style="margin:-2px 0 10px"><span class="note">Davet sahibi:</span><b>${esc(g.holder_name || '')}</b></div>
     ${friendsList(g)}
-    ${Number(g.usable) > 0 ? `<form id="gr" class="stack"><label for="gra">Harcanacak tutar ₺</label>
-      <div class="row" style="flex-wrap:nowrap"><input id="gra" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Hizmet tutarı"><button class="btn">Karttan düş</button></div>
-      <button type="button" class="link" id="grall" style="justify-self:start">Açık tutarın tamamını kullan (${money(g.usable)})</button>
-      <p class="note" style="margin:0">Kartı sadece davet sahibi kullanır; adını kontrol edin.</p></form>` : '<div class="alert">Henüz açık tutar yok. Arkadaş kartlarından biri kullanılınca 1.000 TL açılır.</div>'}`;
+    ${Number(g.usable) > 0 ? `<form id="gr" class="stack"><label>Kullanılacak tutar</label>
+      <div class="row gift-steps">${steps(g).map((v) => `<button type="button" class="btn" data-use="${v}">${money(v)} kullan</button>`).join('')}</div>
+      <p class="note" style="margin:0">Yeşil kart 1.000 TL'lik adımlarla kullanılır. Kartı sadece davet sahibi kullanır; adını kontrol edin.</p></form>` : '<div class="alert">Henüz açık tutar yok. Arkadaş kartlarından biri kullanılınca 1.000 TL açılır.</div>'}`;
   else if (g.state === 'active' && g.kind === 'event_friend') body = `<div class="benefit"><span class="note">Kullanılabilir bakiye</span><b style="font-size:30px">${money(g.balance)}</b>
       <span class="note">${g.expires_at ? `Son gün ${esc(lastDay(g))}` : ''}</span></div>
     <div class="card light" style="margin:0 0 12px;padding:12px 14px"><b style="font-size:14px">Bu kartı hediye eden</b>
@@ -219,10 +218,8 @@ function renderGift(g) {
     <form id="gr" class="stack">
       <label for="gru">Kartı kullanan kişi (ad soyad)</label><input id="gru" maxlength="80" autocomplete="off" required>
       <label for="grp">Telefonu <span class="note">(isteğe bağlı)</span></label><input id="grp" type="tel" inputmode="tel" placeholder="05xx xxx xx xx">
-      <label for="gra">Harcanacak tutar ₺</label>
-      <div class="row" style="flex-wrap:nowrap"><input id="gra" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Hizmet tutarı"><button class="btn">Karttan düş</button></div>
-      <button type="button" class="link" id="grall" style="justify-self:start">Bakiyenin tamamını kullan (${money(g.balance)})</button>
-      <p class="note" style="margin:0">Davet sahibi kendi arkadaş kartını kullanamaz. İlk kullanımda davet sahibinin yeşil kartından 1.000 TL açılır.</p></form>`;
+      <button type="button" class="btn" data-use="${Number(g.balance)}">${money(g.balance)} kullan</button>
+      <p class="note" style="margin:0">Krem kart tek seferde, tamamıyla kullanılır. Davet sahibi kendi arkadaş kartını kullanamaz. İlk kullanımda davet sahibinin yeşil kartından 1.000 TL açılır.</form>`;
   else if (g.state === 'active') body = `<div class="benefit"><span class="note">Kullanılabilir bakiye</span><b style="font-size:30px">${money(g.balance)}</b>
       <span class="note">İlk tutar ${money(g.initial_amount)}${g.expires_at ? ` · son gün ${esc(day(g.expires_at))}` : ''}</span></div>
     ${holderRow(g)}
@@ -245,7 +242,16 @@ function renderGift(g) {
       busy($('#ga > .btn'), async () => { try { after(await api.giftSell(g.code, v, $('#gah').value, g.state === 'new'), `Kart etkinleştirildi · ${money(v)}`); } catch (x) { fail(x); } }); };
     setTimeout(() => $('#gaa')?.focus(), 250); // after the scanner's Enter has finished
   }
-  if (g.state === 'active' && $('#gr')) {
+  if (g.state === 'active' && g.kind !== 'gift' && $('#gr')) {
+    $('#gr').onsubmit = (e) => e.preventDefault();
+    $$('#gr [data-use]').forEach((btn) => (btn.onclick = () => {
+      const v = Number(btn.dataset.use), user = $('#gru')?.value.trim(), phone = $('#grp')?.value.trim();
+      if (g.kind === 'event_friend' && (!user || user.length < 2)) return $('#gru').focus();
+      busy(btn, async () => { try { const r = await api.giftUse(g.code, v, user, phone); after(r, `${money(v)} karttan düşüldü`); } catch (x) { fail(x); } });
+    }));
+    setTimeout(() => $('#gru')?.focus(), 250);
+  }
+  if (g.state === 'active' && g.kind === 'gift' && $('#gr')) {
     const max = g.kind === 'event_main' ? Number(g.usable) : Number(g.balance);
     $('#grall').onclick = () => { $('#gra').value = max; $('#gra').focus(); };
     $('#gr').onsubmit = (e) => { e.preventDefault(); const v = Number($('#gra').value); if (!(v > 0)) return $('#gra').focus();
@@ -256,6 +262,7 @@ function renderGift(g) {
   }
 }
 // ----------------------------------------------------------------- event packs (davet paketi)
+const steps = (g) => { const u = Number(g.usable), s = Number(g.pack?.unlock_each || 1000), out = []; for (let v = s; v <= u + 0.001; v += s) out.push(v); return out; };
 const lastDay = (g) => day(new Date(new Date(g.expires_at).getTime() - 1).toISOString());
 const giftTitle = (g) => ({ event_main: 'Davet kartı · yeşil', event_friend: 'Davet kartı · krem' }[g.kind] || (/^7\d{3}/.test(g.code) ? 'Davet kartı · yeşil' : /^5\d{3}/.test(g.code) ? 'Davet kartı · krem' : 'Hediye kartı'));
 function friendsList(g) {

@@ -1,0 +1,6 @@
+-- Applied as gift_event_fixed_amounts: event cards are spent in whole steps.
+-- Cream card: only its full balance, once (GIFT_FULL_ONLY). Green card: only multiples of the pack's unlock amount (GIFT_STEP_ONLY).
+-- Body of public.staff_gift_use = 20261211000016 version plus these two checks (placed right after the GIFT_LOCKED check):
+--   if g.pack_id is not null then select * into pk from app.gift_packs where id = g.pack_id; end if;
+--   if g.kind = 'event_friend' and p_amount <> g.balance then raise exception 'GIFT_FULL_ONLY'; end if;
+--   if g.kind = 'event_main' and mod(p_amount, pk.unlock_each) <> 0 then raise exception 'GIFT_STEP_ONLY'; end if;
