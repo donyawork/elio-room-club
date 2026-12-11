@@ -27,7 +27,6 @@ function render() {
         <form id="nc" class="stack" novalidate>
           <div><label for="nn">Ad soyad</label><input id="nn" autocomplete="off"></div>
           <div><label for="np">Telefon</label><input id="np" inputmode="tel" placeholder="05xx xxx xx xx"></div>
-          <div><label for="nb">Doğum günü (isteğe bağlı)</label><input id="nb" type="date"></div>
           <p class="err-text" id="ne"></p><button class="btn">Üye oluştur</button></form>
         <p class="note" style="margin:10px 0 0">Müşteri aynı numarayla uygulamaya girince bu kayıt ona bağlanır.</p></div>
     </div>
@@ -136,7 +135,7 @@ async function createCustomer(e) {
   e.preventDefault();
   busy($('#nc .btn'), async () => {
     try {
-      const r = await api.createCustomer($('#nn').value, $('#np').value, $('#nb').value);
+      const r = await api.createCustomer($('#nn').value, $('#np').value, null);
       toast(r.created ? 'Üye oluşturuldu' : 'Bu numara zaten kayıtlı; profil açıldı');
       $('#nc').reset(); $('#ne').textContent = '';
       openCustomer(r.id);
@@ -213,7 +212,10 @@ function renderGift(g) {
       <button type="button" class="link" id="grall" style="justify-self:start">Açık tutarın tamamını kullan (${money(g.usable)})</button>
       <p class="note" style="margin:0">Kartı sadece davet sahibi kullanır; adını kontrol edin.</p></form>` : '<div class="alert">Henüz açık tutar yok. Arkadaş kartlarından biri kullanılınca 1.000 TL açılır.</div>'}`;
   else if (g.state === 'active' && g.kind === 'event_friend') body = `<div class="benefit"><span class="note">Kullanılabilir bakiye</span><b style="font-size:30px">${money(g.balance)}</b>
-      <span class="note">Hediye eden: <strong>${esc(g.pack?.owner_name || '')}</strong>${g.expires_at ? ` · son gün ${esc(lastDay(g))}` : ''}</span></div>
+      <span class="note">${g.expires_at ? `Son gün ${esc(lastDay(g))}` : ''}</span></div>
+    <div class="card light" style="margin:0 0 12px;padding:12px 14px"><b style="font-size:14px">Bu kartı hediye eden</b>
+      <div class="row" style="justify-content:space-between;margin-top:6px;flex-wrap:nowrap"><span>${esc(g.pack?.owner_name || '—')}</span><span class="note num">yeşil kart ${esc(g.pack?.main || '')}</span></div>
+      <div class="note" style="margin-top:4px">${(g.pack?.friends || []).find((f) => f.code === g.code)?.used ? 'Bu kart ilk kullanımda davet sahibinin yeşil kartından 1.000 TL açtı.' : 'Bu kart ilk kez kullanılınca davet sahibinin yeşil kartından 1.000 TL otomatik açılır.'}</div></div>
     <form id="gr" class="stack">
       <label for="gru">Kartı kullanan kişi (ad soyad)</label><input id="gru" maxlength="80" autocomplete="off" required>
       <label for="grp">Telefonu <span class="note">(isteğe bağlı)</span></label><input id="grp" type="tel" inputmode="tel" placeholder="05xx xxx xx xx">
