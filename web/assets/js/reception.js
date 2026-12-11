@@ -201,7 +201,7 @@ function renderGift(g) {
       <button class="btn">Etkinleştir</button></form>
     <button type="button" class="link" id="gpk" style="margin-top:14px">Bu bir davet kartı mı? → Davet paketi oluştur</button>`;
   if ((g.state === 'inactive' || g.state === 'new') && (packMode || /^7\d{3}/.test(g.code))) body = packForm(g);
-  else if ((g.state === 'inactive' || g.state === 'new') && /^5\d{3}/.test(g.code)) body = `<div class="benefit"><b>Bu bir krem davet kartı.</b><span class="note">Krem kartlar tek başına satılmaz. Paketi oluşturmak için önce paketin <strong>yeşil kartını</strong> okutun; krem kartları orada eklersiniz.</span></div>`;
+  else if ((g.state === 'inactive' || g.state === 'new') && /^[56]\d{3}/.test(g.code)) body = `<div class="benefit"><b>Bu bir ${fcol(g.code)} davet kartı (arkadaş kartı).</b><span class="note">Arkadaş kartları tek başına satılmaz. Paketi oluşturmak için önce paketin <strong>yeşil kartını</strong> okutun; krem ve kahverengi kartları orada eklersiniz.</span></div>`;
   else if (g.state === 'inactive' || g.state === 'new') { /* sell form above */ }
   else if (g.state === 'active' && g.kind === 'event_main') body = `<div class="benefit"><span class="note">Şimdi kullanılabilir</span><b style="font-size:30px">${money(g.usable)}</b>
       <span class="note">Kart ${money(g.balance)}${Number(g.locked) > 0 ? ` · <strong>${money(g.locked)} kilitli</strong> (arkadaş kartları kullanılınca açılır)` : ''}${g.expires_at ? ` · son gün ${esc(lastDay(g))}` : ''}</span></div>
@@ -219,7 +219,7 @@ function renderGift(g) {
       <label for="gru">Kartı kullanan kişi (ad soyad)</label><input id="gru" maxlength="80" autocomplete="off" required>
       <label for="grp">Telefonu <span class="note">(isteğe bağlı)</span></label><input id="grp" type="tel" inputmode="tel" placeholder="05xx xxx xx xx">
       <button type="button" class="btn" data-use="${Number(g.balance)}">${money(g.balance)} kullan</button>
-      <p class="note" style="margin:0">Krem kart tek seferde, tamamıyla kullanılır. Davet sahibi kendi arkadaş kartını kullanamaz. İlk kullanımda davet sahibinin yeşil kartından 1.000 TL açılır.</form>`;
+      <p class="note" style="margin:0">Arkadaş kartı tek seferde, tamamıyla kullanılır. Davet sahibi kendi arkadaş kartını kullanamaz. İlk kullanımda davet sahibinin yeşil kartından 1.000 TL açılır.</form>`;
   else if (g.state === 'active') body = `<div class="benefit"><span class="note">Kullanılabilir bakiye</span><b style="font-size:30px">${money(g.balance)}</b>
       <span class="note">İlk tutar ${money(g.initial_amount)}${g.expires_at ? ` · son gün ${esc(day(g.expires_at))}` : ''}</span></div>
     ${holderRow(g)}
@@ -264,7 +264,8 @@ function renderGift(g) {
 // ----------------------------------------------------------------- event packs (davet paketi)
 const steps = (g) => { const u = Number(g.usable), s = Number(g.pack?.unlock_each || 1000), out = []; for (let v = s; v <= u + 0.001; v += s) out.push(v); return out; };
 const lastDay = (g) => day(new Date(new Date(g.expires_at).getTime() - 1).toISOString());
-const giftTitle = (g) => ({ event_main: 'Davet kartı · yeşil', event_friend: 'Davet kartı · krem' }[g.kind] || (/^7\d{3}/.test(g.code) ? 'Davet kartı · yeşil' : /^5\d{3}/.test(g.code) ? 'Davet kartı · krem' : 'Hediye kartı'));
+const fcol = (code) => (/^6\d{3}/.test(code) ? 'kahverengi' : /^5\d{3}/.test(code) ? 'krem' : 'arkadaş');
+const giftTitle = (g) => (g.kind === 'event_main' ? 'Davet kartı · yeşil' : g.kind === 'event_friend' ? `Davet kartı · ${fcol(g.code)}` : /^7\d{3}/.test(g.code) ? 'Davet kartı · yeşil' : /^[56]\d{3}/.test(g.code) ? `Davet kartı · ${fcol(g.code)}` : 'Hediye kartı');
 function friendsList(g) {
   const f = g.pack?.friends || [];
   return `<div class="card light" style="margin:0 0 12px;padding:12px 14px"><b style="font-size:14px">Arkadaş kartları</b>${f.map((x) => `<div class="row note" style="justify-content:space-between;margin-top:6px;flex-wrap:nowrap">
@@ -274,17 +275,17 @@ const PACK_KEY = 'elio-pack-defaults';
 function packDefaults() { try { return JSON.parse(localStorage.getItem(PACK_KEY)) || {}; } catch { return {}; } }
 function packForm(g) {
   const d = packDefaults();
-  return `<div class="benefit"><b>Davet paketi oluştur</b><span class="note">Bu kart <strong>yeşil kart</strong> (davet sahibinin) olur. Aynı pakete girecek iki <strong>krem kartı</strong> okutun, davet sahibinin adını yazın.</span></div>
+  return `<div class="benefit"><b>Davet paketi oluştur</b><span class="note">Bu kart <strong>yeşil kart</strong> (davet sahibinin) olur. Aynı pakete girecek <strong>krem</strong> ve <strong>kahverengi</strong> kartları okutun, davet sahibinin adını yazın.</span></div>
   <form id="gp" class="stack">
     <label>Yeşil kart (sahibi)</label><input value="${esc(g.code)}" disabled class="num">
-    ${[1, 2].map((i) => `<label for="gpf${i}">Krem kart ${i}</label><div class="row" style="flex-wrap:nowrap"><input id="gpf${i}" class="num" autocomplete="off" placeholder="Kartı okutun veya kodu yazın"><button type="button" class="btn ghost sm" data-camf="gpf${i}" title="Kamera ile okut">Kamera</button></div>`).join('')}
+    ${[1, 2].map((i) => `<label for="gpf${i}">${i === 1 ? 'Krem kart' : 'Kahverengi kart'}</label><div class="row" style="flex-wrap:nowrap"><input id="gpf${i}" class="num" autocomplete="off" placeholder="Kartı okutun veya kodu yazın"><button type="button" class="btn ghost sm" data-camf="gpf${i}" title="Kamera ile okut">Kamera</button></div>`).join('')}
     <label for="gpn">Davet sahibinin adı soyadı</label><input id="gpn" maxlength="80" autocomplete="off" required>
-    <label for="gpt">Telefonu <span class="note">(önerilir: kendi krem kartını kullanmasını engeller)</span></label><input id="gpt" type="tel" inputmode="tel" placeholder="05xx xxx xx xx">
+    <label for="gpt">Telefonu <span class="note">(önerilir: kendi arkadaş kartını kullanmasını engeller)</span></label><input id="gpt" type="tel" inputmode="tel" placeholder="05xx xxx xx xx">
     <div class="grid2"><div><label for="gpe">Etkinlik adı</label><input id="gpe" value="${esc(d.event || '')}" placeholder="örn. Aralık daveti"></div>
       <div><label for="gpd">Son kullanım günü</label><input id="gpd" type="date" value="${esc(d.lastDay || '')}"></div></div>
-    <details><summary class="link">Tutarlar (yeşil ${money(d.main || 2000)} · krem ${money(d.friend || 1000)})</summary>
+    <details><summary class="link">Tutarlar (yeşil ${money(d.main || 2000)} · arkadaş ${money(d.friend || 1000)})</summary>
       <div class="grid2" style="margin-top:8px"><div><label for="gpm">Yeşil kart ₺</label><input id="gpm" type="number" min="1" value="${d.main || 2000}"></div>
-      <div><label for="gpr">Krem kart ₺</label><input id="gpr" type="number" min="1" value="${d.friend || 1000}"></div></div></details>
+      <div><label for="gpr">Arkadaş kartı ₺ (her biri)</label><input id="gpr" type="number" min="1" value="${d.friend || 1000}"></div></div></details>
     <button class="btn">Paketi oluştur</button>
     <button type="button" class="link" id="gpx" style="justify-self:start">Vazgeç, normal hediye kartı olarak sat</button>
   </form>`;
