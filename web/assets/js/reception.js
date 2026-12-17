@@ -21,6 +21,7 @@ function render() {
         <button class="btn ghost" id="cam" hidden title="Kamerayla QR okut" aria-label="Kamerayla QR okut">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M7 12h10"/></svg></button></div>
       <p class="note" style="margin:8px 2px 0">USB QR okuyucu klavye gibi yazar; imleç bu kutudayken kartı okutmak yeterli.</p>
+      <p style="margin:8px 2px 0"><a class="link" href="/paket/">Davet paketlerini hızlı bağla →</a></p>
       <div class="results" id="res"></div>
       <video id="vid" playsinline muted hidden style="width:100%;border-radius:16px;margin-top:12px"></video>
       <div class="card" style="margin-top:18px"><h3>Yeni müşteri</h3>
