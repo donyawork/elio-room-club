@@ -30,7 +30,7 @@ const MSG = {
     GIFT_FULL_ONLY: 'Krem kart tek seferde, tutarın tamamıyla kullanılır.',
     GIFT_STEP_ONLY: 'Yeşil kart 1.000 TL\'lik adımlarla kullanılır.',
     GIFT_LOCKED: 'Bu tutar henüz açılmadı. Kartın kilitli kısmı, arkadaş kartları kullanıldıkça açılır.',
-    GIFT_USER_REQUIRED: 'Arkadaş kartında kartı kullanan kişinin adını yazın.',
+    GIFT_USER_REQUIRED: 'Davet kartında kartı kullanan kişinin adını yazın.',
     GIFT_OWNER_FRIEND_CARD: 'Davet sahibi kendi arkadaş kartını kullanamaz.',
     GIFT_CODE_DUPLICATE: 'Aynı kart iki kez okutuldu.',
     GIFT_PACK_CARD: 'Davet paketi kartlarının etkinleştirmesi geri alınamaz.',
