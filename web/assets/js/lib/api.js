@@ -60,6 +60,7 @@ export function connect(app) {
     giftSell: (code, amount, holder, register) => rpc('staff_gift_sell', { p_code: code, p_amount: amount, p_op_id: crypto.randomUUID(), p_holder: holder || null, p_register: !!register }),
     giftUse: (code, amount, user, phone) => rpc('staff_gift_use', { p_code: code, p_amount: amount, p_op_id: crypto.randomUUID(), p_note: null, p_user_name: user || null, p_user_phone: phone || null }),
     giftPackCreate: (o) => rpc('staff_gift_pack_create', { p_main: o.main, p_friends: o.friends, p_owner_name: o.name, p_owner_phone: o.phone || null, p_event: o.event || null, p_main_amount: o.mainAmount, p_friend_amount: o.friendAmount, p_last_day: o.lastDay || null }),
+    setManualTier: (id, tier, until, note) => rpc('staff_set_manual_tier', { p_customer: id, p_tier: tier, p_until: until, p_note: note }),
     giftPackLink: (codes) => rpc('staff_gift_pack_link', { p_codes: codes }),
     giftPackUnlink: (code) => rpc('staff_gift_pack_unlink', { p_code: code }),
     giftSetHolder: (code, holder) => rpc('staff_gift_set_holder', { p_code: code, p_holder: holder }),

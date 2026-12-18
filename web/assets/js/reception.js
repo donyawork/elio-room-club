@@ -91,6 +91,13 @@ function renderProfile(d) {
       <span class="pill" style="font-size:14px">${esc(tier?.name_tr || 'Üye')}</span></div>
     <div class="benefit">${tier ? `<span class="note">Dr Clinic'te uygulanacak</span><b>${esc(tier.benefit_tr)}</b>` : '<b>Henüz seviye yok</b>'}
       <span class="note">Son ${m.window_months} ay: ${money(m.spend)}${m.next ? ` · ${esc(m.next.name_tr)} için ${money(m.next.remaining)} kaldı` : ''}</span></div>
+    <details class="card light" style="margin:-4px 0 12px;padding:10px 14px" ${m.manual ? 'open' : ''}><summary class="link">${m.manual ? `Elle verilen seviye: <b>${esc((m.tiers.find((t) => t.key === m.manual.key) || {}).name_tr || m.manual.key)}</b>${m.manual.until ? ` · ${esc(day(m.manual.until))} tarihine kadar` : ' · süresiz'}${m.manual.expired ? ' (süresi doldu)' : ''}${m.manual.note ? ` · ${esc(m.manual.note)}` : ''}` : 'Seviyeyi elle ver'}</summary>
+      <form id="mt" class="stack" style="margin-top:8px">
+        <div class="grid2"><div><label for="mtk">Seviye</label><select id="mtk"><option value="">Yok (harcamaya göre)</option>${m.tiers.map((t) => `<option value="${esc(t.key)}" ${m.manual?.key === t.key ? 'selected' : ''}>${esc(t.name_tr)}</option>`).join('')}</select></div>
+          <div><label for="mtu">Son gün <span class="note">(boş = süresiz)</span></label><input id="mtu" type="date" value="${esc(m.manual?.until || '')}"></div></div>
+        <div><label for="mtn">Not <span class="note">(ör. Davet 17.12)</span></label><input id="mtn" maxlength="80" value="${esc(m.manual?.note || '')}"></div>
+        <button class="btn sm">Kaydet</button>
+        <p class="note" style="margin:0">Müşteri, harcamasına göre hak ettiği seviye ile burada verilen seviyeden yüksek olanı görür.</p></form></details>
     ${d.birthday_soon ? `<div class="alert">Doğum günü yakın: ${esc(day(p.birthday, 'tr', { day: 'numeric', month: 'long' }))}${d.gifts.some((g) => g.kind === 'birthday') ? ' · doğum günü hediyesi hazır' : ''}</div>` : ''}
     ${p.referred_by || d.referrals ? `<p class="note" style="margin:0 0 12px">${p.referred_by ? `Davet eden: <button class="link" data-open="${esc(p.referred_by.id)}">${esc(p.referred_by.full_name)}</button>` : ''}${p.referred_by && d.referrals ? ' · ' : ''}${d.referrals ? `${d.referrals} arkadaş davet etti` : ''}</p>` : ''}
     <div class="grid2">
@@ -112,6 +119,8 @@ function renderProfile(d) {
       ${d.cards.map((k) => `<div class="row" style="margin-bottom:8px"><span class="grow num">${esc(k.code)}</span><button class="link" data-revoke="${esc(k.code)}">kaybolduysa iptal et</button></div>`).join('') || '<p class="note">Bağlı kart yok.</p>'}
       <form id="kb" class="row" style="flex-wrap:nowrap"><input id="kbc" placeholder="Yeni kartın kodunu okut" aria-label="Kart kodu" autocomplete="off"><button class="btn ghost sm">Kart bağla</button></form></div>`;
 
+  $('#mt').onsubmit = (e) => { e.preventDefault();
+    busy($('#mt .btn'), async () => { try { await api.setManualTier(p.id, $('#mtk').value || null, $('#mtu').value || null, $('#mtn').value || null); toast('Seviye kaydedildi'); reload(); } catch (x) { fail(x); } }); };
   $('#cu').onsubmit = (e) => { e.preventDefault(); const v = Number($('#cua').value);
     busy($('#cu .btn'), async () => { try { const r = await api.useCredit(p.id, v); toast(`${money(v)} krediden düşüldü · kalan ${money(r.balance)}`, { undo: () => undo(r.entry_id) }); reload(); } catch (x) { fail(x); } }); };
   $('#cl').onsubmit = (e) => { e.preventDefault(); const paid = $('#clp').value === '' ? null : Number($('#clp').value), credit = Number($('#clc').value);
