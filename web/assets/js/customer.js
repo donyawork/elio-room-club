@@ -22,7 +22,7 @@ const T = {
     name: 'Ad soyad', bday: 'Doğum günü (isteğe bağlı)', bdayNote: 'Doğum gününde sana özel bir hediye için.',
     kvkk: 'Kişisel verilerimin işlenmesine ilişkin <a href="/kvkk.html" target="_blank" rel="noopener">Aydınlatma Metni</a>\'ni okudum.',
     mkt: 'Kampanya ve fırsatlardan SMS ile haberdar olmak istiyorum (isteğe bağlı).', create: 'Devam et',
-    hi: 'Merhaba', member: 'Üye', tapQr: 'QR için karta dokun', spent: 'Toplam harcaman', spentSince: '{d} tarihindeki ilk ödemenden beri', toNext: '{t} için {x} daha', byDay: 'son gün {d} · {n} gün kaldı', top: 'En üst seviyedesin. Tebrikler!',
+    hi: 'Merhaba', member: 'Üye', tapQr: 'QR için karta dokun', spent: 'Toplam harcaman', spentSince: '{d} tarihindeki ilk ödemenden beri', toNext: '{t} için {x} daha', toGift: '{g} hediye için {x} daha', plusGift: '+ {g} hediye', firstPay: 'ilk ödemeyle', giftAt: '{x} harcamada {g} hediye', giftWon: 'Hediye kazanıldı · {d}', bronzeFirst: 'İlk ödemenle {t} üye olursun.', byDay: 'son gün {d} · {n} gün kaldı', top: 'En üst seviyedesin. Tebrikler!',
     closed: 'Bu dönemin hedef süreleri doldu. Toplamın korunur; yeni hedefler yakında.', startHint: 'İlk ödemenden itibaren {m} ay içinde {x} harcarsan {t} olursun.',
     within: '{m} ay içinde', reached: 'Ulaşıldı · {d}', missed: 'Süresi doldu', until2: 'Son gün {d}', giftOf: '{x} değerinde hizmet hediyesi',
     perks: 'Nasıl çalışır?', perksBody: 'Seviyen, ilk ödemenden itibaren yaptığın harcamalarla belirlenir. Her hedefe ulaştığında bir hizmet hediyesi kazanırsın (bir kez). Hediyeler nakit değildir, faturadan düşülmez ve {m} ay geçerlidir.',
@@ -49,7 +49,7 @@ const T = {
     name: 'Full name', bday: 'Birthday (optional)', bdayNote: 'For a gift on your birthday.',
     kvkk: 'I have read the <a href="/kvkk.html" target="_blank" rel="noopener">privacy notice</a> on how my data is processed.',
     mkt: 'Send me offers and campaigns by SMS (optional).', create: 'Continue',
-    hi: 'Hello', member: 'Member', tapQr: 'Tap the card for your QR', spent: 'Your total spend', spentSince: 'since your first payment on {d}', toNext: '{x} more for {t}', byDay: 'by {d} · {n} days left', top: 'You are at the top tier. Congratulations!',
+    hi: 'Hello', member: 'Member', tapQr: 'Tap the card for your QR', spent: 'Your total spend', spentSince: 'since your first payment on {d}', toNext: '{x} more for {t}', toGift: '{x} more for a {g} gift', plusGift: '+ {g} gift', firstPay: 'with the first payment', giftAt: '{g} gift at {x}', giftWon: 'Gift earned · {d}', bronzeFirst: 'Your first payment makes you {t}.', byDay: 'by {d} · {n} days left', top: 'You are at the top tier. Congratulations!',
     closed: 'The target dates of this period have passed. Your total is kept; new targets are coming.', startHint: 'Spend {x} within {m} months of your first payment to reach {t}.',
     within: 'within {m} months', reached: 'Reached · {d}', missed: 'Time is up', until2: 'By {d}', giftOf: 'A treatment gift worth {x}',
     perks: 'How it works', perksBody: 'Your tier is set by what you spend from your first payment on. Each target you reach gives you a treatment gift (once). Gifts are not cash, are not taken off the bill, and are valid for {m} month(s).',
@@ -245,20 +245,23 @@ function cardHtml() {
 
 function ladder(m) {
   return `<div class="ladder">${m.tiers.map((r) => {
-    const st = r.passed ? 'ok' : r.missed ? 'missed' : (m.next && m.next.key === r.key) ? 'next' : '';
-    const right = r.passed ? t('reached', { d: day(r.reached_on, state.lang, { day: 'numeric', month: 'short' }) })
+    const isNext = m.next && m.next.key === r.key, held = m.tier && (m.tier.key === r.key || Number(m.tier.min_spend) > Number(r.min_spend));
+    const st = r.passed ? 'ok' : r.missed ? 'missed' : isNext ? 'next' : '';
+    const right = r.passed ? t('giftWon', { d: day(r.gift_on, state.lang, { day: 'numeric', month: 'short' }) })
       : r.missed ? t('missed') : r.deadline ? t('until2', { d: day(r.deadline, state.lang) }) : t('within', { m: r.period_months });
-    return `<div class="rung ${st}"><span class="dot tier-${esc(r.key)}"></span><div class="grow"><b>${esc(L(r, 'name'))}</b> <span class="note">${money(r.min_spend)}</span>
-      <div class="note">${esc(t('giftOf', { x: money(r.gift_amount) }))}</div></div><span class="rs">${r.passed ? '✓ ' : ''}${esc(right)}</span></div>`;
+    return `<div class="rung ${st}"><span class="dot tier-${esc(r.key)}"></span><div class="grow"><b>${esc(L(r, 'name'))}</b>${held ? ' ✓' : ''} <span class="note">${Number(r.min_spend) > 0 ? money(r.min_spend) : t('firstPay')}</span>
+      <div class="note">${esc(t('giftAt', { x: money(r.gift_target), g: money(r.gift_amount) }))}</div></div><span class="rs">${r.passed ? '✓ ' : ''}${esc(right)}</span></div>`;
   }).join('')}</div>`;
 }
 
 function goalText(m) {
   if (m.state === 'top') return t('top');
   if (m.state === 'closed') return t('closed');
-  if (!m.next) return '';
-  if (m.state === 'new') return t('startHint', { m: m.next.period_months, x: money(m.next.min_spend), t: L(m.next, 'name') });
-  return `${t('toNext', { x: money(m.next.remaining), t: L(m.next, 'name') })}<span class="note" style="display:block;font-weight:600">${esc(t('byDay', { d: day(m.next.deadline, state.lang), n: m.next.days_left }))}</span>`;
+  const n = m.next; if (!n) return '';
+  if (m.state === 'new') return t('bronzeFirst', { t: L(n, 'name') });
+  const line = n.kind === 'gift' ? t('toGift', { x: money(n.remaining), g: money(n.gift_amount) })
+    : `${t('toNext', { x: money(n.remaining), t: L(n, 'name') })} <span class="note">${esc(t('plusGift', { g: money(n.gift_amount) }))}</span>`;
+  return `${line}<span class="note" style="display:block;font-weight:600">${esc(t('byDay', { d: day(n.deadline, state.lang), n: n.days_left }))}</span>`;
 }
 
 function viewPending() {
@@ -274,7 +277,7 @@ function viewPending() {
 
 function viewHome() {
   if (state.acct.verified === false) return viewPending();
-  const a = state.acct, m = a.membership, tiers = m.tiers, max = tiers.at(-1)?.min_spend || 1;
+  const a = state.acct, m = a.membership, tiers = m.tiers, max = Math.max(1, ...tiers.map((r) => Number(r.gift_target)));
   const pct = Math.min(100, (m.spend / max) * 100);
   const first = a.profile.full_name.split(' ')[0];
   const ap = a.appointments[0];
@@ -286,7 +289,7 @@ function viewHome() {
       <div class="row" style="justify-content:space-between"><span class="note">${t('spent')}</span><span class="price">${money(m.spend)}</span></div>
       ${m.start ? `<div class="note" style="margin-top:2px">${esc(t('spentSince', { d: day(m.start, state.lang) }))}</div>` : ''}
       <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${m.spend}"><i style="width:${pct}%"></i></div>
-      <div class="ticks">${tiers.map((r) => `<span style="left:${(r.min_spend / max) * 100}%">${esc(L(r, 'name'))}</span>`).join('')}</div>
+      <div class="ticks">${tiers.map((r) => `<span style="left:${(r.gift_target / max) * 100}%">${money(r.gift_target, { noSymbol: true })}</span>`).join('')}</div>
       <p class="goal">${goalText(m)}</p>
       ${ladder(m)}
     </div>

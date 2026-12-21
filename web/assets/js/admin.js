@@ -249,13 +249,14 @@ async function pageServices() {
 // ----------------------------------------------------------------- rules
 async function pageRules() {
   const s = await api.getSettings(), st = s.settings;
-  page.innerHTML = `<h1>Kurallar ve hediyeler</h1><p class="note" style="margin:0 0 18px;max-width:70ch">Seviye, müşterinin ilk ödemesinden itibaren yaptığı toplam ödemeyle belirlenir. Her seviyenin hedefi, ilk ödemeden itibaren belirtilen ay içinde tutturulmalıdır. Hedefe ulaşan müşteriye o seviyenin hizmet hediyesi bir kez verilir. İndirim yoktur. Kaydettiğiniz anda tüm üyelerin seviyesi yeni kurala göre hesaplanır.</p>
+  page.innerHTML = `<h1>Kurallar ve hediyeler</h1><p class="note" style="margin:0 0 18px;max-width:70ch">Seviye, müşterinin ilk ödemesinden itibaren yaptığı toplam ödemeyle belirlenir (alt sınır 0 = ilk ödemeyle). Hediye hedefi, ilk ödemeden itibaren belirtilen ay içinde tutturulmalıdır; hedefe ulaşan müşteriye hizmet hediyesi bir kez verilir. İndirim yoktur. Kaydettiğiniz anda tüm üyelerin seviyesi yeni kurala göre hesaplanır.</p>
     <form id="rf" class="stack"><div class="tiers">${s.tiers.map((t) => `<div class="card tier-ed" data-key="${esc(t.key)}">
       <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 style="margin:0">${esc(t.name_tr)}</h2>
         <label class="chk"><input data-f="active" type="checkbox" ${t.active ? 'checked' : ''}> Aktif</label></div>
       <div class="tier-nums"><div><label>Alt sınır ₺</label><input data-f="min_spend" type="number" min="0" value="${esc(t.min_spend)}"></div>
         <div><label>Süre (ay)</label><input data-f="period_months" type="number" min="1" max="60" value="${esc(t.period_months)}"></div>
         <div><label>Hediye ₺</label><input data-f="gift_amount" type="number" min="0" value="${esc(t.gift_amount)}"></div></div>
+      <div><label>Hediye için harcama ₺ <span class="note">(boş = alt sınır)</span></label><input data-f="gift_min_spend" type="number" min="1" value="${esc(t.gift_min_spend ?? '')}"></div>
       <div><label>Avantaj (TR)</label><textarea data-f="benefit_tr" rows="1">${esc(t.benefit_tr)}</textarea></div>
       <div><label>Avantaj (EN)</label><textarea data-f="benefit_en" rows="1">${esc(t.benefit_en)}</textarea></div></div>`).join('')}</div>
     <div class="card grid2"><div><label for="gv">Seviye hediyesi kaç ay geçerli</label><input id="gv" type="number" min="1" max="12" value="${esc(st.tier_gift_valid_months)}"></div>
@@ -281,7 +282,7 @@ async function pageRules() {
   const grow = (el) => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; };
   $$('.tier-ed textarea').forEach((el) => { grow(el); el.addEventListener('input', () => grow(el)); });
   $('#rf').onsubmit = (e) => { e.preventDefault();
-    const tiers = $$('[data-key]').map((tr) => ({ key: tr.dataset.key, min_spend: $('[data-f=min_spend]', tr).value, period_months: $('[data-f=period_months]', tr).value, gift_amount: $('[data-f=gift_amount]', tr).value,
+    const tiers = $$('[data-key]').map((tr) => ({ key: tr.dataset.key, min_spend: $('[data-f=min_spend]', tr).value, period_months: $('[data-f=period_months]', tr).value, gift_amount: $('[data-f=gift_amount]', tr).value, gift_min_spend: $('[data-f=gift_min_spend]', tr).value,
       benefit_tr: $('[data-f=benefit_tr]', tr).value, benefit_en: $('[data-f=benefit_en]', tr).value, active: $('[data-f=active]', tr).checked }));
     busy($('#rf .btn.gold'), async () => { try {
       await api.saveSettings({ tiers, tier_gift_valid_months: Number($('#gv').value), club_start: $('#cs').value, tier_deadline_strict: $('#ds').checked, whatsapp_phone: $('#wa').value, near_upgrade_try: Number($('#nu').value), idle_days: Number($('#id').value),

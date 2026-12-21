@@ -1,14 +1,15 @@
--- ELIO ROOM Privilege Club (management PDF, Dec 2026)
--- No percentage discount. Each tier is a spend target counted from the customer's FIRST payment:
---   Bronze 30.000 ₺ within 3 months · Silver 60.000 ₺ within 6 months · Gold 90.000 ₺ within 9 months.
--- Reaching a tier gives a one-time treatment gift (1.500 / 2.000 / 2.500 ₺). Passing several tiers at once
--- gives every passed gift. The total is never reset. Gifts are valid for 1 month from the day they are given.
+-- ELIO ROOM Privilege Club (management PDF, Dec 2026, with the salon's rule that the first payment makes Bronze)
+-- No percentage discount. Counted from the customer's FIRST payment; the total is never reset.
+--   Bronze: from the first payment. Gift 1.500 ₺ when 30.000 ₺ is reached within 3 months.
+--   Silver: 60.000 ₺ within 6 months, gift 2.000 ₺.   Gold: 90.000 ₺ within 9 months, gift 2.500 ₺.
+-- Each gift once; passing several targets at once gives every passed gift. Gifts are valid 1 month from issue.
 -- Only money actually paid counts; refunds are imported as negative amounts.
 
 -- ---------------------------------------------------------------- schema
 alter table app.tiers
   add column if not exists period_months int not null default 12 check (period_months between 1 and 60),
-  add column if not exists gift_amount numeric(12,2) not null default 0 check (gift_amount >= 0);
+  add column if not exists gift_amount numeric(12,2) not null default 0 check (gift_amount >= 0),
+  add column if not exists gift_min_spend numeric(12,2) check (gift_min_spend is null or gift_min_spend > 0);  -- gift target if not the tier's own
 
 alter table app.settings
   add column if not exists tier_deadline_strict boolean not null default true,   -- target must be met before its deadline
@@ -27,15 +28,15 @@ update app.tiers set min_spend = 90000, period_months = 9, gift_amount = 2500, d
   benefit_tr = '2.500 ₺ değerinde hizmet hediyesi', benefit_en = 'A treatment gift worth ₺2,500' where key = 'GOLD';
 update app.tiers set min_spend = 60000, period_months = 6, gift_amount = 2000, discount_percent = 0,
   benefit_tr = '2.000 ₺ değerinde hizmet hediyesi', benefit_en = 'A treatment gift worth ₺2,000' where key = 'SILVER';
-update app.tiers set min_spend = 30000, period_months = 3, gift_amount = 1500, discount_percent = 0,
-  benefit_tr = '1.500 ₺ değerinde hizmet hediyesi', benefit_en = 'A treatment gift worth ₺1,500' where key = 'BRONZE';
+update app.tiers set min_spend = 0, gift_min_spend = 30000, period_months = 3, gift_amount = 1500, discount_percent = 0,
+  benefit_tr = '30.000 ₺ harcamada 1.500 ₺ değerinde hizmet hediyesi', benefit_en = 'A treatment gift worth ₺1,500 at ₺30,000' where key = 'BRONZE';
 
 -- ---------------------------------------------------------------- helpers
 create or replace function app.tier_json(t app.tiers) returns jsonb language sql immutable set search_path = '' as $$
   select case when t.id is null then null else jsonb_build_object(
     'key', t.key, 'name_tr', t.name_tr, 'name_en', t.name_en, 'min_spend', t.min_spend,
     'discount_percent', t.discount_percent, 'benefit_tr', t.benefit_tr, 'benefit_en', t.benefit_en,
-    'period_months', t.period_months, 'gift_amount', t.gift_amount) end
+    'period_months', t.period_months, 'gift_amount', t.gift_amount, 'gift_target', coalesce(t.gift_min_spend, t.min_spend)) end
 $$;
 
 create or replace function app.try_fmt(n numeric) returns text language sql immutable set search_path = '' as $$
@@ -49,13 +50,15 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- ---------------------------------------------------------------- membership (single source of truth)
+-- Each tier has a status target (min_spend; 0 = any payment) and a gift target (gift_min_spend, else min_spend).
+-- A target counts only if met before the tier's deadline (first payment + period_months) when strict.
 create or replace function app.membership(p_customer uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare st app.settings; c app.customers; today date := app.today_tr();
   start_d date; total numeric := 0; days date[]; cums numeric[]; i int;
-  t app.tiers; reached date; deadline date; ok boolean; missed boolean;
-  top_ok app.tiers; cur app.tiers; nxt app.tiers; nxt_deadline date; man app.tiers; is_manual boolean := false;
-  rows jsonb := '[]'; out_rows jsonb := '[]'; r jsonb; maxm int; top_key text;
+  t app.tiers; deadline date; reached date; g_reached date; g_target numeric; ok boolean; g_ok boolean; g_missed boolean;
+  top_ok app.tiers; cur app.tiers; man app.tiers; is_manual boolean := false; best_gift numeric := -1;
+  rows jsonb := '[]'; out_rows jsonb := '[]'; r jsonb; nxt jsonb; maxm int; top_key text;
 begin
   select * into st from app.settings;
   select * into c from app.customers where id = p_customer;
@@ -64,7 +67,6 @@ begin
   select min(paid_on) into start_d from app.payments
    where customer_id = p_customer and voided_at is null and amount > 0
      and paid_on >= coalesce(st.club_start, '-infinity'::date);
-
   if start_d is not null then
     select array_agg(d order by d), array_agg(cum order by d) into days, cums from (
       select paid_on d, sum(sum(amount)) over (order by paid_on) cum
@@ -73,25 +75,36 @@ begin
     total := coalesce(cums[array_length(cums, 1)], 0);
   end if;
 
-  -- each tier on its own
-  for t in select * from app.tiers where active order by min_spend loop
-    reached := null; deadline := null; ok := false; missed := false;
+  for t in select * from app.tiers where active order by min_spend, coalesce(gift_min_spend, min_spend) loop
+    deadline := null; reached := null; g_reached := null; ok := false; g_ok := false; g_missed := false;
+    g_target := coalesce(t.gift_min_spend, t.min_spend);
     if start_d is not null then
       deadline := (start_d + make_interval(months => t.period_months))::date - 1;
       for i in 1 .. coalesce(array_length(days, 1), 0) loop
-        if cums[i] >= t.min_spend then reached := days[i]; exit; end if;
+        if reached is null and cums[i] >= greatest(t.min_spend, 0.01) then reached := days[i]; end if;
+        if g_reached is null and cums[i] >= g_target then g_reached := days[i]; end if;
       end loop;
-      ok := reached is not null and (not st.tier_deadline_strict or reached <= deadline);
-      missed := not ok and st.tier_deadline_strict and today > deadline;
+      ok := reached is not null and (t.min_spend <= 0 or not st.tier_deadline_strict or reached <= deadline);
+      g_ok := g_reached is not null and (not st.tier_deadline_strict or g_reached <= deadline);
+      g_missed := not g_ok and st.tier_deadline_strict and today > deadline;
     end if;
     if ok then top_ok := t; end if;
+    if g_ok and g_target > best_gift then best_gift := g_target; end if;
     rows := rows || jsonb_build_object('key', t.key, 'name_tr', t.name_tr, 'name_en', t.name_en, 'min_spend', t.min_spend,
-      'period_months', t.period_months, 'gift_amount', t.gift_amount, 'deadline', deadline, 'reached_on', reached, 'ok', ok, 'missed', missed);
+      'gift_target', g_target, 'period_months', t.period_months, 'gift_amount', t.gift_amount, 'deadline', deadline,
+      'reached_on', reached, 'ok', ok, 'gift_on', g_reached, 'gift_ok', g_ok, 'missed', g_missed);
   end loop;
 
-  -- every tier at or below the highest one met counts as passed (its gift is given too)
+  -- every gift target at or below the highest one met counts as passed (its gift is given too)
   for r in select * from jsonb_array_elements(rows) loop
-    out_rows := out_rows || (r || jsonb_build_object('passed', top_ok.id is not null and (r->>'min_spend')::numeric <= top_ok.min_spend));
+    out_rows := out_rows || (r || jsonb_build_object('passed', best_gift >= 0 and (r->>'gift_target')::numeric <= best_gift
+                                                    and (r->>'gift_amount')::numeric > 0));
+  end loop;
+  -- a tier is also held when a higher gift target was met in time
+  for r in select * from jsonb_array_elements(out_rows) loop
+    if (r->>'passed')::boolean and (r->>'min_spend')::numeric > coalesce(top_ok.min_spend, -1) then
+      select * into top_ok from app.tiers where active and key = r->>'key';
+    end if;
   end loop;
   cur := top_ok;
 
@@ -101,14 +114,19 @@ begin
     if man.id is not null and (cur.id is null or man.min_spend > cur.min_spend) then cur := man; is_manual := true; end if;
   end if;
 
-  -- next target: the lowest higher tier that can still be reached
+  -- next target: the lowest gift target not yet met that can still be met
   if start_d is null then
-    select * into nxt from app.tiers where active and min_spend > coalesce(cur.min_spend, -1) order by min_spend limit 1;
+    select jsonb_build_object('key', key, 'name_tr', name_tr, 'name_en', name_en, 'kind', 'tier', 'target', greatest(min_spend, 0),
+             'period_months', period_months, 'gift_amount', gift_amount, 'remaining', null, 'deadline', null, 'days_left', null)
+      into nxt from app.tiers where active order by min_spend limit 1;
   else
-    for r in select * from jsonb_array_elements(out_rows) loop
-      if (r->>'min_spend')::numeric > coalesce(cur.min_spend, -1) and not (r->>'passed')::boolean and not (r->>'missed')::boolean then
-        select * into nxt from app.tiers where active and key = r->>'key';
-        nxt_deadline := (r->>'deadline')::date;
+    for r in select * from jsonb_array_elements(out_rows) order by (value->>'gift_target')::numeric loop
+      if not (r->>'passed')::boolean and not (r->>'missed')::boolean and (r->>'gift_amount')::numeric > 0 then
+        nxt := jsonb_build_object('key', r->>'key', 'name_tr', r->>'name_tr', 'name_en', r->>'name_en',
+          'kind', case when (r->>'min_spend')::numeric > coalesce(cur.min_spend, -1) then 'tier' else 'gift' end,
+          'target', (r->>'gift_target')::numeric, 'period_months', (r->>'period_months')::int, 'gift_amount', (r->>'gift_amount')::numeric,
+          'remaining', greatest((r->>'gift_target')::numeric - total, 0), 'deadline', r->>'deadline',
+          'days_left', ((r->>'deadline')::date - today + 1));
         exit;
       end if;
     end loop;
@@ -121,15 +139,13 @@ begin
     'cycle_end', case when start_d is null then null else (start_d + make_interval(months => maxm))::date - 1 end,
     'strict', st.tier_deadline_strict, 'gift_valid_months', st.tier_gift_valid_months,
     'state', case when start_d is null then 'new'
-                  when top_ok.key = top_key then 'top'
-                  when nxt.id is null then 'closed' else 'active' end,
+                  when nxt is null and top_ok.key = top_key then 'top'
+                  when nxt is null then 'closed' else 'active' end,
     'tier', app.tier_json(cur) || case when cur.id is null then '{}'::jsonb else jsonb_build_object('manual', is_manual) end,
     'manual', case when c.manual_tier is not null then jsonb_build_object('key', c.manual_tier, 'until', c.manual_tier_until,
                 'note', c.manual_tier_note, 'applied', is_manual,
                 'expired', c.manual_tier_until is not null and c.manual_tier_until < today) end,
-    'next', case when nxt.id is null then null else app.tier_json(nxt) || jsonb_build_object(
-              'remaining', greatest(nxt.min_spend - total, 0), 'deadline', nxt_deadline,
-              'days_left', case when nxt_deadline is null then null else nxt_deadline - today + 1 end) end,
+    'next', nxt,
     'tiers', out_rows);
 end $$;
 
@@ -405,6 +421,7 @@ begin
       discount_percent = coalesce((t->>'discount_percent')::numeric, discount_percent),
       period_months = coalesce((t->>'period_months')::int, period_months),
       gift_amount = coalesce((t->>'gift_amount')::numeric, gift_amount),
+      gift_min_spend = case when t ? 'gift_min_spend' then nullif(t->>'gift_min_spend', '')::numeric else gift_min_spend end,
       benefit_tr = coalesce(t->>'benefit_tr', benefit_tr), benefit_en = coalesce(t->>'benefit_en', benefit_en),
       active = coalesce((t->>'active')::boolean, active)
     where key = t->>'key';
