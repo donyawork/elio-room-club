@@ -105,6 +105,7 @@ function renderProfile(d) {
       <span class="note" style="display:block">${m.state === 'top' ? 'En üst seviyede.' : m.state === 'closed' ? 'Dönem süreleri doldu; toplam korunuyor.' : m.next ? (m.state === 'new' ? `İlk ödemeden itibaren ${m.next.period_months} ayda ${money(m.next.min_spend)} → ${esc(m.next.name_tr)}` : `${esc(m.next.name_tr)} için ${money(m.next.remaining)} kaldı · son gün ${esc(day(m.next.deadline))} (${m.next.days_left} gün)`) : ''}</span>
       <span class="note" style="display:block">${m.tiers.map((r) => `${r.passed ? '✓' : r.missed ? '✗' : '○'} ${esc(r.name_tr)} ${money(r.min_spend)}`).join(' · ')}</span></div>
     ${appBox(p)}
+    ${phonesBox(d)}
     <details class="card light" style="margin:-4px 0 12px;padding:10px 14px" ${m.manual ? 'open' : ''}><summary class="link">${m.manual ? `Elle verilen seviye: <b>${esc((m.tiers.find((t) => t.key === m.manual.key) || {}).name_tr || m.manual.key)}</b>${m.manual.until ? ` · ${esc(day(m.manual.until))} tarihine kadar` : ' · süresiz'}${m.manual.expired ? ' (süresi doldu)' : ''}${m.manual.note ? ` · ${esc(m.manual.note)}` : ''}` : 'Seviyeyi elle ver'}</summary>
       <form id="mt" class="stack" style="margin-top:8px">
         <div class="grid2"><div><label for="mtk">Seviye</label><select id="mtk"><option value="">Yok (harcamaya göre)</option>${m.tiers.map((t) => `<option value="${esc(t.key)}" ${m.manual?.key === t.key ? 'selected' : ''}>${esc(t.name_tr)}</option>`).join('')}</select></div>
@@ -137,7 +138,7 @@ function renderProfile(d) {
       ${d.cards.map((k) => `<div class="row" style="margin-bottom:8px"><span class="grow num">${esc(k.code)}</span><button class="link" data-revoke="${esc(k.code)}">kaybolduysa iptal et</button></div>`).join('') || '<p class="note">Bağlı kart yok.</p>'}
       <form id="kb" class="row" style="flex-wrap:nowrap"><input id="kbc" placeholder="Yeni kartın kodunu okut" aria-label="Kart kodu" autocomplete="off"><button class="btn ghost sm">Kart bağla</button></form></div>`;
 
-  bindAppBox(p);
+  bindAppBox(p); bindPhonesBox(d);
   $('#mt').onsubmit = (e) => { e.preventDefault();
     busy($('#mt .btn'), async () => { try { await api.setManualTier(p.id, $('#mtk').value || null, $('#mtu').value || null, $('#mtn').value || null); toast('Seviye kaydedildi'); reload(); } catch (x) { fail(x); } }); };
   $('#cu').onsubmit = (e) => { e.preventDefault(); const v = Number($('#cua').value);
@@ -168,6 +169,42 @@ function appBox(p) {
     <div class="row"><button class="btn sm" id="av">Onayla</button><button class="btn ghost sm" id="au">Bu kişi değil · bağlantıyı kaldır</button></div></div>`;
   return `<p class="note" style="margin:-4px 0 12px">Uygulama: ${esc(p.email || '')} · onaylı · <button class="link" id="atp">şifresini unuttu · geçici şifre ver</button> · <button class="link" id="au">bu kişi değil · bağlantıyı kaldır</button></p><div id="tp"></div>`;
 }
+// Extra numbers and merging two records of the same person
+function phonesBox(d) {
+  const p = d.profile, extra = d.phones || [], lonely = p.app_linked && !(d.visits || []).length && !d.last_visit;
+  return `<details class="card light" style="margin:-4px 0 12px;padding:10px 14px" ${lonely ? 'open' : ''}><summary class="link">Telefonlar${extra.length ? ` (${extra.length + 1})` : ''} · kayıt birleştir</summary>
+    <div class="note" style="margin-top:8px">Ana numara: <b>${esc(prettyPhone(p.phone))}</b>${extra.map((ph) => `<br>Ek numara: <b>${esc(prettyPhone(ph))}</b> <button class="link" data-rmph="${esc(ph)}">kaldır</button>`).join('')}</div>
+    <form id="pa" class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="pan" inputmode="tel" placeholder="Ek numara ekle: 05xx xxx xx xx" aria-label="Ek numara"><button class="btn ghost sm">Ekle</button></form>
+    <p class="note" style="margin:6px 0 0">Dr Clinic ödemeleri ve uygulama kaydı, ana veya ek numaralardan biriyle bu kişiye bağlanır.</p>
+    <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
+      ${lonely ? '<p class="note" style="margin:0 0 6px"><b>Bu kayıt boş.</b> Müşteri uygulamaya farklı bir numarayla üye olduysa salondaki eski kaydını bulup birleştirin.</p>' : ''}
+      <label for="mq">Bu kaydı başka bir kayıtla birleştir</label>
+      <input id="mq" placeholder="Eski kaydı ara: isim veya telefon" autocomplete="off"><div id="mres" class="results" style="margin-top:6px"></div>
+      <p class="note" style="margin:6px 0 0">Bu kayıttaki her şey (uygulama hesabı, ödemeler, hediyeler, numara) seçtiğiniz kayda taşınır, bu kayıt silinir.</p></div></details>`;
+}
+function bindPhonesBox(d) {
+  const p = d.profile;
+  $('#pa').onsubmit = (e) => { e.preventDefault(); busy($('#pa .btn'), async () => { try { await api.phoneAdd(p.id, $('#pan').value); toast('Numara eklendi'); reload(); } catch (x) { fail(x); } }); };
+  $$('[data-rmph]').forEach((b) => (b.onclick = () => {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'emin misiniz?'; return; }
+    busy(b, async () => { try { await api.phoneRemove(p.id, b.dataset.rmph); toast('Numara kaldırıldı'); reload(); } catch (x) { fail(x); } });
+  }));
+  let t, seq = 0;
+  $('#mq').oninput = () => { clearTimeout(t); t = setTimeout(async () => {
+    const q = $('#mq').value.trim(), my = ++seq, box = $('#mres');
+    if (q.length < 2) { box.innerHTML = ''; return; }
+    try {
+      const r = await api.search(q); if (my !== seq) return;
+      const list = r.results.filter((c) => c.id !== p.id);
+      box.innerHTML = list.map((c) => `<button type="button" data-into="${esc(c.id)}" data-nm="${esc(c.full_name)}"><span class="dot tier-${esc(c.tier || 'NONE')}"></span><span class="grow"><b>${esc(c.full_name)}</b><span class="note"> · ${esc(c.member_id)} · …${esc(c.phone_last4)}</span></span><span class="pill">birleştir</span></button>`).join('') || '<p class="note">Bulunamadı.</p>';
+      $$('[data-into]', box).forEach((b) => (b.onclick = () => {
+        if (!b.dataset.sure) { b.dataset.sure = '1'; $('.pill', b).textContent = `${p.full_name} → ${b.dataset.nm} · emin misiniz? tekrar basın`; return; }
+        busy(b, async () => { try { const r2 = await api.merge(p.id, b.dataset.into); toast('Kayıtlar birleştirildi'); current = null; openCustomer(r2.id); } catch (x) { fail(x); } });
+      }));
+    } catch (x) { fail(x); }
+  }, 250); };
+}
+
 const tempPwBox = (r) => `<div class="alert" style="margin:8px 0 12px"><b>Geçici şifre: <span class="num" style="font-size:20px;letter-spacing:.08em;user-select:all">${esc(r.password)}</span></b>
   <p class="note" style="margin:4px 0 0">${r.email ? esc(r.email) + ' · ' : ''}Müşteriye söyleyin; bu ekrandan çıkınca bir daha gösterilmez. İlk girişte kendi şifresini belirleyecek.</p></div>`;
 function bindAppBox(p) {
