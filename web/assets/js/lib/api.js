@@ -26,16 +26,42 @@ export function connect(app) {
   const auth = {
     session: async () => (await sb.auth.getSession()).data.session,
     onChange: (fn) => sb.auth.onAuthStateChange((_e, s) => fn(s)),
-    sendCode: async (phone) => {
-      const { error } = await sb.auth.signInWithOtp({ phone });
-      if (error) throw new ApiError(error.status === 429 ? 'TOO_MANY_REQUESTS' : 'SMS_FAILED', error.message);
+    user: async () => (await sb.auth.getSession()).data.session?.user ?? null,
+    signIn: async (email, password) => {
+      const { error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+      if (error) throw new ApiError(error.status === 429 ? 'TOO_MANY_REQUESTS' : 'LOGIN_INVALID', error.message);
     },
-    verify: async (phone, token) => {
-      const { error } = await sb.auth.verifyOtp({ phone, token, type: 'sms' });
-      if (error) throw new ApiError('CODE_INVALID', error.message);
+    // Staff sign in with their phone; the account behind it is <digits>@staff.elioroom.com
+    staffSignIn: async (phone, password) => {
+      const { error } = await sb.auth.signInWithPassword({ email: `${phone.replace(/\D/g, '')}@staff.elioroom.com`, password });
+      if (error) throw new ApiError(error.status === 429 ? 'TOO_MANY_REQUESTS' : 'STAFF_LOGIN_INVALID', error.message);
+    },
+    signUp: async (email, password) => {
+      const { data, error } = await sb.auth.signUp({ email: email.trim().toLowerCase(), password });
+      if (error) {
+        const m = error.message || '';
+        throw new ApiError(/registered|exists/i.test(m) ? 'EMAIL_TAKEN' : /password/i.test(m) ? 'PASSWORD_WEAK' : /email/i.test(m) ? 'EMAIL_INVALID' : error.status === 429 ? 'TOO_MANY_REQUESTS' : 'SERVER_ERROR', m);
+      }
+      // with e-mail confirmation on, no session comes back (and Supabase hides "already registered")
+      if (!data.session) throw new ApiError(data.user?.identities?.length === 0 ? 'EMAIL_TAKEN' : 'EMAIL_CONFIRM_ON');
+    },
+    changePassword: async (password) => {
+      const { error } = await sb.auth.updateUser({ password, data: { must_change_password: false } });
+      if (error) throw new ApiError(/different|same/i.test(error.message) ? 'PASSWORD_SAME' : /password/i.test(error.message) ? 'PASSWORD_WEAK' : 'SERVER_ERROR', error.message);
     },
     signOut: () => sb.auth.signOut(),
   };
+
+  // Account actions that need the server (staff-auth edge function)
+  async function fn(action, body) {
+    const { data, error } = await sb.functions.invoke('staff-auth', { body: { action, ...body } });
+    if (error) {
+      let code = 'SERVER_ERROR';
+      try { const j = await error.context.json(); if (/^[A-Z_]+$/.test(j.error)) code = j.error; } catch { /* keep SERVER_ERROR */ }
+      throw new ApiError(code, error.message);
+    }
+    return data;
+  }
 
   return {
     auth,
@@ -43,7 +69,7 @@ export function connect(app) {
     catalog: () => rpc('club_catalog'),
     // customer
     myAccount: () => rpc('my_account'),
-    register: (p) => rpc('complete_registration', { p_full_name: p.name ?? null, p_birthday: p.birthday || null, p_kvkk: !!p.kvkk, p_marketing: !!p.marketing, p_ref: p.ref || null }),
+    register: (p) => rpc('complete_registration', { p_full_name: p.name ?? null, p_phone: p.phone ?? null, p_birthday: p.birthday || null, p_kvkk: !!p.kvkk, p_marketing: !!p.marketing, p_ref: p.ref || null }),
     referralLookup: (code) => rpc('referral_lookup', { p_code: code }),
     setPreferences: (p) => rpc('update_my_preferences', { p_locale: p.locale ?? null, p_marketing: p.marketing ?? null }),
     // staff
@@ -61,6 +87,11 @@ export function connect(app) {
     giftSell: (code, amount, holder, register) => rpc('staff_gift_sell', { p_code: code, p_amount: amount, p_op_id: crypto.randomUUID(), p_holder: holder || null, p_register: !!register }),
     giftUse: (code, amount, user, phone) => rpc('staff_gift_use', { p_code: code, p_amount: amount, p_op_id: crypto.randomUUID(), p_note: null, p_user_name: user || null, p_user_phone: phone || null }),
     giftPackCreate: (o) => rpc('staff_gift_pack_create', { p_main: o.main, p_friends: o.friends, p_owner_name: o.name, p_owner_phone: o.phone || null, p_event: o.event || null, p_main_amount: o.mainAmount, p_friend_amount: o.friendAmount, p_last_day: o.lastDay || null }),
+    appVerify: (id) => rpc('staff_app_verify', { p_customer: id }),
+    appUnlink: (id) => rpc('staff_app_unlink', { p_customer: id }),
+    appCreate: (id, email) => fn('customer_create', { customer_id: id, email }),
+    appTempPassword: (id) => fn('customer_reset', { customer_id: id }),
+    staffPassword: (id) => fn('staff_password', { staff_id: id }),
     setManualTier: (id, tier, until, note) => rpc('staff_set_manual_tier', { p_customer: id, p_tier: tier, p_until: until, p_note: note }),
     giftPackLink: (codes) => rpc('staff_gift_pack_link', { p_codes: codes }),
     giftPackUnlink: (code) => rpc('staff_gift_pack_unlink', { p_code: code }),

@@ -35,13 +35,13 @@ route();
 async function pageDashboard() {
   const d = await api.dashboard();
   const max = Math.max(1, ...d.distribution.map((x) => x.count));
-  page.innerHTML = `<h1>Kulüp özeti</h1><p class="note" style="margin:0 0 18px">Seviyeler Dr Clinic'ten gelen ödemelerin son 12 ayına göre otomatik hesaplanır.</p>
+  page.innerHTML = `<h1>Kulüp özeti</h1><p class="note" style="margin:0 0 18px">Seviyeler, her müşterinin ilk ödemesinden itibaren Dr Clinic ödemelerine göre otomatik hesaplanır.</p>
     <div class="kpis">${[['Üye', d.members], ['Uygulamayı kullanan', d.app_users], ['Seviyeli üye', d.with_tier], ['Kullanılmamış kredi', money(d.credit_outstanding)]]
       .map(([k, v]) => `<div class="card kpi"><span class="note">${k}</span><b>${v}</b></div>`).join('')}</div>
     <div class="grid2">
       <div class="card"><h2>Seviye dağılımı</h2><div class="bars">${d.distribution.map((x) => `<div class="barrow"><span>${TIER_NAME[x.key] || x.key}</span>
         <span class="b dot tier-${x.key}" style="width:${(x.count / max) * 100}%;border-radius:6px"></span><span class="num" style="text-align:end">${x.count}</span></div>`).join('')}</div>
-        <p class="note">Son 12 ay üye harcaması: <b>${money(d.spend_window)}</b>${d.unmatched_payments ? ` · Üye olmayan numaralardan ${d.unmatched_payments} ödeme bekliyor (o kişi üye olunca otomatik bağlanır).` : ''}</p></div>
+        <p class="note">Toplam üye harcaması: <b>${money(d.spend_window)}</b>${d.unmatched_payments ? ` · Üye olmayan numaralardan ${d.unmatched_payments} ödeme bekliyor (o kişi üye olunca otomatik bağlanır).` : ''}</p></div>
       <div class="card"><h2>Seviye atlamaya yakın</h2>${listPeople(d.near_upgrade, (x) => `${esc(x.next)} için ${money(x.remaining)}`)}
         <h2 style="margin-top:18px">Uzun süredir gelmeyen</h2>${listPeople(d.idle, (x) => `son ziyaret ${esc(day(x.last_visit))}`)}
         <h2 style="margin-top:18px">Yaklaşan doğum günleri</h2>${listPeople(d.birthdays || [], (x) => esc(day(x.date, 'tr', { day: 'numeric', month: 'long' })))}</div>
@@ -392,14 +392,19 @@ async function pageGiftCards() {
 async function pageStaff() {
   const list = await api.staffList();
   const roles = { owner: 'Sahip', admin: 'Yönetici', reception: 'Resepsiyon' };
-  page.innerHTML = `<h1>Personel</h1><p class="note" style="margin:0 0 18px;max-width:70ch">Personel kendi cep numarası ve SMS koduyla giriş yapar. Resepsiyon sadece resepsiyon panelini, yönetici ve sahip her iki paneli kullanır.${me.role !== 'owner' ? ' Yönetici ve sahip ekleyip değiştirmek sadece sahibin yetkisindedir.' : ''}</p>
+  page.innerHTML = `<h1>Personel</h1><p class="note" style="margin:0 0 18px;max-width:70ch">Personel kendi cep numarası ve şifresiyle giriş yapar. Yeni personele veya şifresini unutana "şifre ver" ile geçici şifre verin; kişi ilk girişte kendi şifresini belirler. Resepsiyon sadece resepsiyon panelini, yönetici ve sahip her iki paneli kullanır.${me.role !== 'owner' ? ' Yönetici ve sahip ekleyip değiştirmek sadece sahibin yetkisindedir.' : ''}</p>
     <div class="grid2"><div class="card"><table><thead><tr><th>Ad</th><th>Telefon</th><th>Rol</th><th>Durum</th><th></th></tr></thead><tbody>
-      ${list.map((s) => `<tr><td>${esc(s.full_name)}</td><td>${esc(prettyPhone(s.phone))}</td><td>${roles[s.role]}</td><td>${s.active ? (s.linked ? 'aktif' : 'henüz giriş yapmadı') : 'pasif'}</td>
-        <td><button class="link" data-edit='${esc(JSON.stringify(s))}'>düzenle</button></td></tr>`).join('')}</tbody></table></div>
+      ${list.map((s) => `<tr><td>${esc(s.full_name)}</td><td>${esc(prettyPhone(s.phone))}</td><td>${roles[s.role]}</td><td>${s.active ? 'aktif' : 'pasif'}</td>
+        <td><button class="link" data-edit='${esc(JSON.stringify(s))}'>düzenle</button>${s.active && (me.role === 'owner' || s.role === 'reception') ? ` · <button class="link" data-pw="${esc(s.id)}" data-name="${esc(s.full_name)}">şifre ver</button>` : ''}</td></tr>`).join('')}</tbody></table><div id="spw"></div></div>
     <form class="card stack" id="sf"><h2 style="margin:0">Personel ekle / düzenle</h2>
       <div><label for="sp">Cep telefonu</label><input id="sp" inputmode="tel" placeholder="05xx xxx xx xx"></div><div><label for="sn">Ad soyad</label><input id="sn"></div>
       <div><label for="sr">Rol</label><select id="sr"><option value="reception">Resepsiyon</option>${me.role === 'owner' ? '<option value="admin">Yönetici</option><option value="owner">Sahip</option>' : ''}</select></div>
       <label class="check"><input type="checkbox" id="sa" checked><span>Aktif</span></label><button class="btn">Kaydet</button></form></div>`;
+  $$('[data-pw]').forEach((b) => (b.onclick = () => busy(b, async () => {
+    try { const r = await api.staffPassword(b.dataset.pw);
+      $('#spw').innerHTML = `<div class="alert" style="margin-top:12px"><b>${esc(b.dataset.name)} · geçici şifre: <span class="num" style="font-size:20px;letter-spacing:.08em;user-select:all">${esc(r.password)}</span></b>
+        <p class="note" style="margin:4px 0 0">Kişiye söyleyin; sayfadan çıkınca bir daha gösterilmez. Telefon numarası ve bu şifreyle girer, sonra kendi şifresini belirler.</p></div>`;
+    } catch (x) { fail(x); } })));
   $$('[data-edit]').forEach((b) => (b.onclick = () => { const s = JSON.parse(b.dataset.edit); $('#sp').value = s.phone; $('#sn').value = s.full_name; $('#sr').value = s.role; $('#sa').checked = s.active; $('#sn').focus(); }));
   $('#sf').onsubmit = (e) => { e.preventDefault(); busy($('#sf .btn'), async () => { try { await api.saveStaff($('#sp').value, $('#sn').value, $('#sr').value, $('#sa').checked); toast('Kaydedildi'); route(); } catch (x) { fail(x); } }); };
 }

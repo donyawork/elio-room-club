@@ -29,7 +29,7 @@ function render() {
           <div><label for="nn">Ad soyad</label><input id="nn" autocomplete="off"></div>
           <div><label for="np">Telefon</label><input id="np" inputmode="tel" placeholder="05xx xxx xx xx"></div>
           <p class="err-text" id="ne"></p><button class="btn">Üye oluştur</button></form>
-        <p class="note" style="margin:10px 0 0">Müşteri aynı numarayla uygulamaya girince bu kayıt ona bağlanır.</p></div>
+        <p class="note" style="margin:10px 0 0">Müşteri uygulamada aynı numarayla üye olunca hesabı bu kayda bağlanır; ilk ziyarette burada onaylarsınız.</p></div>
     </div>
     <div id="profile" class="card"><p class="note" style="margin:0">Bir müşteri seçin ya da QR okutun.</p></div>
   </div></div>`;
@@ -73,11 +73,14 @@ function openBest(text) {
 }
 
 async function openCustomer(id) {
+  const fresh = current !== id;
   current = id; delete $('#profile').dataset.gift;
   $$('#res [data-id]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.id === id)));
   const p = $('#profile');
   p.innerHTML = '<div class="skeleton" style="height:320px"></div>';
   try { renderProfile(await api.customer(id)); } catch (e) { p.innerHTML = `<p class="err-text">${esc(errorText(e))}</p>`; }
+  // on a phone the profile is below the search; bring it into view when a new customer is opened
+  if (fresh && innerWidth < 800) p.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 const reload = () => current && openCustomer(current);
 
@@ -93,6 +96,7 @@ function renderProfile(d) {
       <span class="note" style="display:block">Toplam ödeme: <span style="font-weight:800;color:var(--ink)">${money(m.spend)}</span>${m.start ? ` · ilk ödeme ${esc(day(m.start))}` : ' · henüz ödeme yok'}</span>
       <span class="note" style="display:block">${m.state === 'top' ? 'En üst seviyede.' : m.state === 'closed' ? 'Dönem süreleri doldu; toplam korunuyor.' : m.next ? (m.state === 'new' ? `İlk ödemeden itibaren ${m.next.period_months} ayda ${money(m.next.min_spend)} → ${esc(m.next.name_tr)}` : `${esc(m.next.name_tr)} için ${money(m.next.remaining)} kaldı · son gün ${esc(day(m.next.deadline))} (${m.next.days_left} gün)`) : ''}</span>
       <span class="note" style="display:block">${m.tiers.map((r) => `${r.passed ? '✓' : r.missed ? '✗' : '○'} ${esc(r.name_tr)} ${money(r.min_spend)}`).join(' · ')}</span></div>
+    ${appBox(p)}
     <details class="card light" style="margin:-4px 0 12px;padding:10px 14px" ${m.manual ? 'open' : ''}><summary class="link">${m.manual ? `Elle verilen seviye: <b>${esc((m.tiers.find((t) => t.key === m.manual.key) || {}).name_tr || m.manual.key)}</b>${m.manual.until ? ` · ${esc(day(m.manual.until))} tarihine kadar` : ' · süresiz'}${m.manual.expired ? ' (süresi doldu)' : ''}${m.manual.note ? ` · ${esc(m.manual.note)}` : ''}` : 'Seviyeyi elle ver'}</summary>
       <form id="mt" class="stack" style="margin-top:8px">
         <div class="grid2"><div><label for="mtk">Seviye</label><select id="mtk"><option value="">Yok (harcamaya göre)</option>${m.tiers.map((t) => `<option value="${esc(t.key)}" ${m.manual?.key === t.key ? 'selected' : ''}>${esc(t.name_tr)}</option>`).join('')}</select></div>
@@ -125,6 +129,7 @@ function renderProfile(d) {
       ${d.cards.map((k) => `<div class="row" style="margin-bottom:8px"><span class="grow num">${esc(k.code)}</span><button class="link" data-revoke="${esc(k.code)}">kaybolduysa iptal et</button></div>`).join('') || '<p class="note">Bağlı kart yok.</p>'}
       <form id="kb" class="row" style="flex-wrap:nowrap"><input id="kbc" placeholder="Yeni kartın kodunu okut" aria-label="Kart kodu" autocomplete="off"><button class="btn ghost sm">Kart bağla</button></form></div>`;
 
+  bindAppBox(p);
   $('#mt').onsubmit = (e) => { e.preventDefault();
     busy($('#mt .btn'), async () => { try { await api.setManualTier(p.id, $('#mtk').value || null, $('#mtu').value || null, $('#mtn').value || null); toast('Seviye kaydedildi'); reload(); } catch (x) { fail(x); } }); };
   $('#cu').onsubmit = (e) => { e.preventDefault(); const v = Number($('#cua').value);
@@ -143,6 +148,33 @@ function renderProfile(d) {
   }));
   $('#kb').onsubmit = (e) => { e.preventDefault();
     busy($('#kb .btn'), async () => { try { const r = await api.assignCard(p.id, $('#kbc').value); toast(`Kart bağlandı: ${r.code}`); reload(); } catch (x) { fail(x); } }); };
+}
+
+// App account: e-mail + password. A self-made account sees its history only after reception confirms the person.
+function appBox(p) {
+  if (!p.app_linked) return `<details class="card light" style="margin:-4px 0 12px;padding:10px 14px"><summary class="link">Uygulama hesabı yok · hesap oluştur</summary>
+    <form id="ac" class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="ace" type="email" inputmode="email" autocapitalize="off" placeholder="Müşterinin e-posta adresi" aria-label="E-posta"><button class="btn sm">Hesap oluştur</button></form>
+    <p class="note" style="margin:6px 0 0">Sistem geçici bir şifre verir; müşteri ilk girişte kendi şifresini belirler. Hesap onaylı başlar.</p><div id="tp"></div></details>`;
+  if (!p.app_verified) return `<div class="alert" style="margin:-4px 0 12px"><b>Uygulama hesabı onay bekliyor</b> · ${esc(p.email || '')}
+    <p class="note" style="margin:4px 0 8px">Bu kişinin gerçekten ${esc(p.full_name)} olduğunu kontrol edin (kimlik veya telefonundaki uygulama). Onaylayınca ödemeleri, seviyesi ve hediyeleri uygulamada görünür.</p>
+    <div class="row"><button class="btn sm" id="av">Onayla</button><button class="btn ghost sm" id="au">Bu kişi değil · bağlantıyı kaldır</button></div></div>`;
+  return `<p class="note" style="margin:-4px 0 12px">Uygulama: ${esc(p.email || '')} · onaylı · <button class="link" id="atp">şifresini unuttu · geçici şifre ver</button></p><div id="tp"></div>`;
+}
+const tempPwBox = (r) => `<div class="alert" style="margin:8px 0 12px"><b>Geçici şifre: <span class="num" style="font-size:20px;letter-spacing:.08em;user-select:all">${esc(r.password)}</span></b>
+  <p class="note" style="margin:4px 0 0">${r.email ? esc(r.email) + ' · ' : ''}Müşteriye söyleyin; bu ekrandan çıkınca bir daha gösterilmez. İlk girişte kendi şifresini belirleyecek.</p></div>`;
+function bindAppBox(p) {
+  const ac = $('#ac');
+  if (ac) ac.onsubmit = (e) => { e.preventDefault(); busy($('#ac .btn'), async () => {
+    try { const r = await api.appCreate(p.id, $('#ace').value); toast('Uygulama hesabı oluşturuldu'); await reload(); const tp = $('#tp'); if (tp) tp.innerHTML = tempPwBox(r); } catch (x) { fail(x); } }); };
+  const av = $('#av');
+  if (av) av.onclick = () => busy(av, async () => { try { await api.appVerify(p.id); toast('Hesap onaylandı'); reload(); } catch (x) { fail(x); } });
+  const au = $('#au');
+  if (au) au.onclick = () => {
+    if (!au.dataset.sure) { au.dataset.sure = '1'; au.textContent = 'emin misiniz? tekrar basın'; return; }
+    busy(au, async () => { try { await api.appUnlink(p.id); toast('Bağlantı kaldırıldı'); reload(); } catch (x) { fail(x); } });
+  };
+  const atp = $('#atp');
+  if (atp) atp.onclick = () => busy(atp, async () => { try { const r = await api.appTempPassword(p.id); $('#tp').innerHTML = tempPwBox(r); } catch (x) { fail(x); } });
 }
 
 async function undo(entryId) {
