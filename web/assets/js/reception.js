@@ -68,17 +68,25 @@ async function search(text) {
 function openBest(text) {
   packMode = false;
   if (gift && !results.length) return renderGift(gift);
-  if (results.length === 1) return openCustomer(results[0].id);
+  // the QR shown in the customer's own app: scanning it at the desk also confirms their app account
+  if (results.length === 1) return openCustomer(results[0].id, { fromAppQr: /^\s*ERQ-/i.test(text) });
   if (!results.length && $('#res [data-newgift]')) renderGift({ code: text.trim(), state: 'new' });
 }
 
-async function openCustomer(id) {
+async function openCustomer(id, opts = {}) {
   const fresh = current !== id;
   current = id; delete $('#profile').dataset.gift;
   $$('#res [data-id]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.id === id)));
   const p = $('#profile');
   p.innerHTML = '<div class="skeleton" style="height:320px"></div>';
-  try { renderProfile(await api.customer(id)); } catch (e) { p.innerHTML = `<p class="err-text">${esc(errorText(e))}</p>`; }
+  try {
+    const d = await api.customer(id);
+    if (opts.fromAppQr && d.profile.app_linked && !d.profile.app_verified) {
+      await api.appVerify(id); d.profile.app_verified = true;
+      toast(`${d.profile.full_name} · uygulama hesabı onaylandı. Bu kişi değilse profilde bağlantıyı kaldırın.`);
+    }
+    renderProfile(d);
+  } catch (e) { p.innerHTML = `<p class="err-text">${esc(errorText(e))}</p>`; }
   // on a phone the profile is below the search; bring it into view when a new customer is opened
   if (fresh && innerWidth < 800) p.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -156,9 +164,9 @@ function appBox(p) {
     <form id="ac" class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="ace" type="email" inputmode="email" autocapitalize="off" placeholder="Müşterinin e-posta adresi" aria-label="E-posta"><button class="btn sm">Hesap oluştur</button></form>
     <p class="note" style="margin:6px 0 0">Sistem geçici bir şifre verir; müşteri ilk girişte kendi şifresini belirler. Hesap onaylı başlar.</p><div id="tp"></div></details>`;
   if (!p.app_verified) return `<div class="alert" style="margin:-4px 0 12px"><b>Uygulama hesabı onay bekliyor</b> · ${esc(p.email || '')}
-    <p class="note" style="margin:4px 0 8px">Bu kişinin gerçekten ${esc(p.full_name)} olduğunu kontrol edin (kimlik veya telefonundaki uygulama). Onaylayınca ödemeleri, seviyesi ve hediyeleri uygulamada görünür.</p>
+    <p class="note" style="margin:4px 0 8px">En kolayı: müşterinin uygulamasındaki QR kodu okutun, hesap kendiliğinden onaylanır. Ya da kişinin ${esc(p.full_name)} olduğunu kontrol edip "Onayla"ya basın.</p>
     <div class="row"><button class="btn sm" id="av">Onayla</button><button class="btn ghost sm" id="au">Bu kişi değil · bağlantıyı kaldır</button></div></div>`;
-  return `<p class="note" style="margin:-4px 0 12px">Uygulama: ${esc(p.email || '')} · onaylı · <button class="link" id="atp">şifresini unuttu · geçici şifre ver</button></p><div id="tp"></div>`;
+  return `<p class="note" style="margin:-4px 0 12px">Uygulama: ${esc(p.email || '')} · onaylı · <button class="link" id="atp">şifresini unuttu · geçici şifre ver</button> · <button class="link" id="au">bu kişi değil · bağlantıyı kaldır</button></p><div id="tp"></div>`;
 }
 const tempPwBox = (r) => `<div class="alert" style="margin:8px 0 12px"><b>Geçici şifre: <span class="num" style="font-size:20px;letter-spacing:.08em;user-select:all">${esc(r.password)}</span></b>
   <p class="note" style="margin:4px 0 0">${r.email ? esc(r.email) + ' · ' : ''}Müşteriye söyleyin; bu ekrandan çıkınca bir daha gösterilmez. İlk girişte kendi şifresini belirleyecek.</p></div>`;
