@@ -89,8 +89,10 @@ function renderProfile(d) {
       <div class="grow"><div class="big">${esc(p.full_name)}</div>
         <div class="note">${esc(p.member_id)} · ${esc(prettyPhone(p.phone))}${d.last_visit ? ' · son ziyaret ' + esc(day(d.last_visit)) : ''} · ${p.has_app ? 'uygulamada' : 'uygulamaya girmedi'}</div></div>
       <span class="pill" style="font-size:14px">${esc(tier?.name_tr || 'Üye')}</span></div>
-    <div class="benefit">${tier ? `<span class="note">Dr Clinic'te uygulanacak</span><b>${esc(tier.benefit_tr)}</b>` : '<b>Henüz seviye yok</b>'}
-      <span class="note">Son ${m.window_months} ay: ${money(m.spend)}${m.next ? ` · ${esc(m.next.name_tr)} için ${money(m.next.remaining)} kaldı` : ''}</span></div>
+    <div class="benefit">${tier ? `<b>${esc(tier.name_tr)} üye${tier.manual ? ' (elle verildi)' : ''}</b>` : '<b>Henüz seviye yok</b>'}
+      <span class="note" style="display:block">Toplam ödeme: <span style="font-weight:800;color:var(--ink)">${money(m.spend)}</span>${m.start ? ` · ilk ödeme ${esc(day(m.start))}` : ' · henüz ödeme yok'}</span>
+      <span class="note" style="display:block">${m.state === 'top' ? 'En üst seviyede.' : m.state === 'closed' ? 'Dönem süreleri doldu; toplam korunuyor.' : m.next ? (m.state === 'new' ? `İlk ödemeden itibaren ${m.next.period_months} ayda ${money(m.next.min_spend)} → ${esc(m.next.name_tr)}` : `${esc(m.next.name_tr)} için ${money(m.next.remaining)} kaldı · son gün ${esc(day(m.next.deadline))} (${m.next.days_left} gün)`) : ''}</span>
+      <span class="note" style="display:block">${m.tiers.map((r) => `${r.passed ? '✓' : r.missed ? '✗' : '○'} ${esc(r.name_tr)} ${money(r.min_spend)}`).join(' · ')}</span></div>
     <details class="card light" style="margin:-4px 0 12px;padding:10px 14px" ${m.manual ? 'open' : ''}><summary class="link">${m.manual ? `Elle verilen seviye: <b>${esc((m.tiers.find((t) => t.key === m.manual.key) || {}).name_tr || m.manual.key)}</b>${m.manual.until ? ` · ${esc(day(m.manual.until))} tarihine kadar` : ' · süresiz'}${m.manual.expired ? ' (süresi doldu)' : ''}${m.manual.note ? ` · ${esc(m.manual.note)}` : ''}` : 'Seviyeyi elle ver'}</summary>
       <form id="mt" class="stack" style="margin-top:8px">
         <div class="grid2"><div><label for="mtk">Seviye</label><select id="mtk"><option value="">Yok (harcamaya göre)</option>${m.tiers.map((t) => `<option value="${esc(t.key)}" ${m.manual?.key === t.key ? 'selected' : ''}>${esc(t.name_tr)}</option>`).join('')}</select></div>
@@ -112,8 +114,12 @@ function renderProfile(d) {
           <span class="num">${l.amount > 0 ? '+' : ''}${money(l.amount)}${l.kind !== 'reversal' && !l.reversed ? ` <button class="link" data-rev="${esc(l.id)}">geri al</button>` : ''}</span></div>`).join('')}</div>` : ''}
       </div>
       <div class="card light"><h3>Hediyeler</h3>${d.gifts.map((g) => `<div class="row" style="margin-bottom:10px"><span class="grow"><span class="pill" style="margin-inline-end:6px">${{ birthday: 'Doğum günü', referral: 'Davet', tier: 'Seviye', campaign: 'Kampanya', manual: 'Hediye' }[g.kind] || 'Hediye'}</span>${esc(g.title_tr)}${g.expires_on ? `<br><span class="note">son gün ${esc(day(g.expires_on))}</span>` : ''}</span>
-          <button class="btn sm" data-gift="${esc(g.id)}">Kullandır</button></div>`).join('') || '<p class="note" style="margin:0">Kullanılmamış hediye yok.</p>'}</div>
+          <button class="btn sm" data-gift="${esc(g.id)}" data-tiergift="${g.kind === 'tier' ? '1' : ''}">Kullandır</button></div>
+          ${g.kind === 'tier' ? `<form class="row" data-gform="${esc(g.id)}" hidden style="flex-wrap:nowrap;margin:-4px 0 12px"><input placeholder="Hangi hizmet verildi? (ör. Head SPA)" aria-label="Verilen hizmet" required><button class="btn sm">Onayla</button></form>` : ''}`).join('') || '<p class="note" style="margin:0">Kullanılmamış hediye yok.</p>'}
+        ${(d.gift_history || []).length ? `<details style="margin-top:6px"><summary class="link">Geçmiş hediyeler</summary>${d.gift_history.map((g) => `<div class="note" style="padding:3px 0">${esc(g.title_tr)} · ${{ used: 'kullanıldı', expired: 'süresi doldu', cancelled: 'iptal' }[g.state]}${g.at ? ' ' + esc(day(g.at)) : ''}${g.note ? ' · ' + esc(g.note) : ''}</div>`).join('')}</details>` : ''}</div>
     </div>
+    <details class="card light" style="margin-top:12px"><summary class="link"><b>Ödemeler ve hizmetler</b> · ${d.visits?.length || 0} kayıt · toplam ${money(m.spend)}</summary>
+      ${(d.visits || []).map((v) => `<div class="row note" style="justify-content:space-between;padding:4px 0;flex-wrap:nowrap"><span>${esc(day(v.date))} · ${esc(v.refund ? 'İade' + (v.service ? ' · ' + v.service : '') : (v.service || '—'))}</span><span class="num">${money(v.amount)}</span></div>`).join('') || '<p class="note">Kayıt yok. Ödemeler Dr Clinic dosyasından içe aktarılır.</p>'}</details>
     <div class="card light" style="margin-top:12px"><h3>Randevu</h3><p class="note" style="margin:0">${nextA ? esc(dateTime(nextA.starts_at)) + ' · ' + esc(nextA.service || '') + (nextA.staff ? ' · ' + esc(nextA.staff) : '') : 'Planlanmış randevu yok.'}</p></div>
     <div class="card light" style="margin-top:12px"><h3>Fiziksel kart</h3>
       ${d.cards.map((k) => `<div class="row" style="margin-bottom:8px"><span class="grow num">${esc(k.code)}</span><button class="link" data-revoke="${esc(k.code)}">kaybolduysa iptal et</button></div>`).join('') || '<p class="note">Bağlı kart yok.</p>'}
@@ -127,7 +133,9 @@ function renderProfile(d) {
     busy($('#cl .btn'), async () => { try { const r = await api.loadCredit(p.id, credit, paid); toast(`${money(credit)} kredi yüklendi`, { undo: () => undo(r.entry_id) }); reload(); } catch (x) { fail(x); } }); };
   $$('[data-rev]').forEach((b) => (b.onclick = () => undo(b.dataset.rev)));
   $$('#profile [data-open]').forEach((b) => (b.onclick = () => openCustomer(b.dataset.open)));
-  $$('[data-gift]').forEach((b) => (b.onclick = () => busy(b, async () => {
+  $$('[data-gform]').forEach((f) => (f.onsubmit = (e) => { e.preventDefault(); const id = f.dataset.gform, note = $('input', f).value;
+    busy($('.btn', f), async () => { try { await api.useGiftService(id, note); toast('Hediye kullanıldı', { undo: async () => { try { await api.undoGift(id); reload(); } catch (x) { fail(x); } } }); reload(); } catch (x) { fail(x); } }); }));
+  $$('[data-gift]').forEach((b) => (b.onclick = () => b.dataset.tiergift ? (() => { const f = $(`[data-gform="${b.dataset.gift}"]`); f.hidden = false; $('input', f).focus(); })() : busy(b, async () => {
     try { await api.useGift(b.dataset.gift); toast('Hediye kullanıldı', { undo: async () => { try { await api.undoGift(b.dataset.gift); reload(); } catch (x) { fail(x); } } }); reload(); } catch (x) { fail(x); } })));
   $$('[data-revoke]').forEach((b) => (b.onclick = async () => {
     if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'emin misiniz? tekrar basın'; return; }

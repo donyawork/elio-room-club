@@ -17,8 +17,11 @@ const T = {
     name: 'Ad soyad', bday: 'Doğum günü (isteğe bağlı)', bdayNote: 'Doğum gününde sana özel bir hediye için.',
     kvkk: 'Kişisel verilerimin işlenmesine ilişkin <a href="/kvkk.html" target="_blank" rel="noopener">Aydınlatma Metni</a>\'ni okudum.',
     mkt: 'Kampanya ve fırsatlardan SMS ile haberdar olmak istiyorum (isteğe bağlı).', create: 'Devam et',
-    hi: 'Merhaba', member: 'Üye', tapQr: 'QR için karta dokun', spent: 'Son {w} ay harcaman', toNext: '{x} daha harcarsan {t} olursun', top: 'En üst seviyedesin',
-    perks: 'Avantajların', noPerk: 'Avantajlar {t} seviyesinde açılır.', credit: 'Kredi bakiyen', gifts: 'Hediyeler', next: 'Sıradaki randevun', none: 'Planlanmış randevun yok.',
+    hi: 'Merhaba', member: 'Üye', tapQr: 'QR için karta dokun', spent: 'Toplam harcaman', spentSince: '{d} tarihindeki ilk ödemenden beri', toNext: '{t} için {x} daha', byDay: 'son gün {d} · {n} gün kaldı', top: 'En üst seviyedesin. Tebrikler!',
+    closed: 'Bu dönemin hedef süreleri doldu. Toplamın korunur; yeni hedefler yakında.', startHint: 'İlk ödemenden itibaren {m} ay içinde {x} harcarsan {t} olursun.',
+    within: '{m} ay içinde', reached: 'Ulaşıldı · {d}', missed: 'Süresi doldu', until2: 'Son gün {d}', giftOf: '{x} değerinde hizmet hediyesi',
+    perks: 'Nasıl çalışır?', perksBody: 'Seviyen, ilk ödemenden itibaren yaptığın harcamalarla belirlenir. Her hedefe ulaştığında bir hizmet hediyesi kazanırsın (bir kez). Hediyeler nakit değildir, faturadan düşülmez ve {m} ay geçerlidir.',
+    total: 'Toplam', refund: 'İade', pastGifts: 'Geçmiş hediyeler', g_used: 'Kullanıldı', g_expired: 'Süresi doldu', g_cancelled: 'İptal', credit: 'Kredi bakiyen', gifts: 'Hediyeler', next: 'Sıradaki randevun', none: 'Planlanmış randevun yok.',
     home: 'Ana sayfa', appts: 'Randevular', svc: 'Hizmetler', giftsTab: 'Hediyeler',
     book: 'WhatsApp ile randevu al', bookMsg: 'Merhaba, ELIO ROOM\'dan randevu almak istiyorum. Üye no: {id}', upcoming: 'Yaklaşan', visits: 'Geçmiş ziyaretler', noVisits: 'Henüz ziyaret kaydı yok.',
     services: 'Hizmetler ve fiyatlar', from: '{p}\'den başlayan', nSvc: '{n} hizmet', ourSvc: 'Hizmetlerimiz', seeAll: 'Tümü', svcLead: 'Her bakım, uzman ellerde ve sakin bir ortamda.', nCat: '{n} kategori', seg_kadin: 'Kadın', seg_erkek: 'Erkek', segPick: 'Önce seçin:',
@@ -36,8 +39,11 @@ const T = {
     name: 'Full name', bday: 'Birthday (optional)', bdayNote: 'For a gift on your birthday.',
     kvkk: 'I have read the <a href="/kvkk.html" target="_blank" rel="noopener">privacy notice</a> on how my data is processed.',
     mkt: 'Send me offers and campaigns by SMS (optional).', create: 'Continue',
-    hi: 'Hello', member: 'Member', tapQr: 'Tap the card for your QR', spent: 'Your spend, last {w} months', toNext: 'Spend {x} more to reach {t}', top: 'You are at the top tier',
-    perks: 'Your perks', noPerk: 'Perks unlock at {t}.', credit: 'Credit balance', gifts: 'Gifts', next: 'Next appointment', none: 'No upcoming appointment.',
+    hi: 'Hello', member: 'Member', tapQr: 'Tap the card for your QR', spent: 'Your total spend', spentSince: 'since your first payment on {d}', toNext: '{x} more for {t}', byDay: 'by {d} · {n} days left', top: 'You are at the top tier. Congratulations!',
+    closed: 'The target dates of this period have passed. Your total is kept; new targets are coming.', startHint: 'Spend {x} within {m} months of your first payment to reach {t}.',
+    within: 'within {m} months', reached: 'Reached · {d}', missed: 'Time is up', until2: 'By {d}', giftOf: 'A treatment gift worth {x}',
+    perks: 'How it works', perksBody: 'Your tier is set by what you spend from your first payment on. Each target you reach gives you a treatment gift (once). Gifts are not cash, are not taken off the bill, and are valid for {m} month(s).',
+    total: 'Total', refund: 'Refund', pastGifts: 'Past gifts', g_used: 'Used', g_expired: 'Expired', g_cancelled: 'Cancelled', credit: 'Credit balance', gifts: 'Gifts', next: 'Next appointment', none: 'No upcoming appointment.',
     home: 'Home', appts: 'Visits', svc: 'Services', giftsTab: 'Gifts',
     book: 'Book on WhatsApp', bookMsg: 'Hello, I would like to book at ELIO ROOM. Member no: {id}', upcoming: 'Upcoming', visits: 'Past visits', noVisits: 'No visits yet.',
     services: 'Services and prices', from: 'from {p}', nSvc: '{n} services', ourSvc: 'Our services', seeAll: 'All', svcLead: 'Every treatment in expert hands, in a calm room.', nCat: '{n} categories', seg_kadin: 'Women', seg_erkek: 'Men', segPick: 'Choose first:',
@@ -219,6 +225,24 @@ function cardHtml() {
     <div><div class="n">${esc(a.profile.full_name)}</div><div class="id">${esc(a.profile.member_id)}</div></div></button>`;
 }
 
+function ladder(m) {
+  return `<div class="ladder">${m.tiers.map((r) => {
+    const st = r.passed ? 'ok' : r.missed ? 'missed' : (m.next && m.next.key === r.key) ? 'next' : '';
+    const right = r.passed ? t('reached', { d: day(r.reached_on, state.lang, { day: 'numeric', month: 'short' }) })
+      : r.missed ? t('missed') : r.deadline ? t('until2', { d: day(r.deadline, state.lang) }) : t('within', { m: r.period_months });
+    return `<div class="rung ${st}"><span class="dot tier-${esc(r.key)}"></span><div class="grow"><b>${esc(L(r, 'name'))}</b> <span class="note">${money(r.min_spend)}</span>
+      <div class="note">${esc(t('giftOf', { x: money(r.gift_amount) }))}</div></div><span class="rs">${r.passed ? '✓ ' : ''}${esc(right)}</span></div>`;
+  }).join('')}</div>`;
+}
+
+function goalText(m) {
+  if (m.state === 'top') return t('top');
+  if (m.state === 'closed') return t('closed');
+  if (!m.next) return '';
+  if (m.state === 'new') return t('startHint', { m: m.next.period_months, x: money(m.next.min_spend), t: L(m.next, 'name') });
+  return `${t('toNext', { x: money(m.next.remaining), t: L(m.next, 'name') })}<span class="note" style="display:block;font-weight:600">${esc(t('byDay', { d: day(m.next.deadline, state.lang), n: m.next.days_left }))}</span>`;
+}
+
 function viewHome() {
   const a = state.acct, m = a.membership, tiers = m.tiers, max = tiers.at(-1)?.min_spend || 1;
   const pct = Math.min(100, (m.spend / max) * 100);
@@ -229,12 +253,14 @@ function viewHome() {
     ${cardHtml()}<p class="note tap-hint">${t('tapQr')}</p>
     ${a.gifts.some((g) => g.kind === 'birthday') ? `<button class="card bday" data-go="gifts"><b>${esc(t(bdayAhead(a.profile.birthday) ? 'bdaySoon' : 'bdayHi', { n: first }))}</b><span class="note">${t('bdaySub')}</span></button>` : ''}
     <div class="card">
-      <div class="row" style="justify-content:space-between"><span class="note">${t('spent', { w: m.window_months })}</span><span class="price">${money(m.spend)}</span></div>
+      <div class="row" style="justify-content:space-between"><span class="note">${t('spent')}</span><span class="price">${money(m.spend)}</span></div>
+      ${m.start ? `<div class="note" style="margin-top:2px">${esc(t('spentSince', { d: day(m.start, state.lang) }))}</div>` : ''}
       <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${m.spend}"><i style="width:${pct}%"></i></div>
       <div class="ticks">${tiers.map((r) => `<span style="left:${(r.min_spend / max) * 100}%">${esc(L(r, 'name'))}</span>`).join('')}</div>
-      <p class="goal">${m.next ? esc(t('toNext', { x: money(m.next.remaining), t: L(m.next, 'name') })) : t('top')}</p>
+      <p class="goal">${goalText(m)}</p>
+      ${ladder(m)}
     </div>
-    <div class="card" style="margin-top:12px"><h3>${t('perks')}</h3><p class="note" style="margin:0">${m.tier ? esc(L(m.tier, 'benefit')) : esc(t('noPerk', { t: L(tiers[0], 'name') }))}</p></div>
+    <div class="card" style="margin-top:12px"><h3>${t('perks')}</h3><p class="note" style="margin:0">${esc(t('perksBody', { m: m.gift_valid_months || 1 }))}</p></div>
     <div class="grid2" style="margin-top:12px">
       <div class="card"><span class="note">${t('credit')}</span><div class="price big-num">${money(a.credit)}</div></div>
       <button class="card" style="border:0;text-align:start" data-go="gifts"><span class="note">${t('gifts')}</span><div class="price big-num">${a.gifts.length}</div></button>
@@ -266,8 +292,9 @@ function viewAppts() {
   screen.innerHTML = `<h2>${t('appts')}</h2>
     ${link ? `<a class="btn gold block" href="${esc(link)}" target="_blank" rel="noopener" style="margin-bottom:16px">${t('book')}</a>` : ''}
     <h3>${t('upcoming')}</h3><div class="list">${a.appointments.map((x) => apptRow(x)).join('') || `<p class="empty card">${t('none')}</p>`}</div>
-    <h3 style="margin-top:20px">${t('visits')}</h3><div class="list">${a.visits.map((v) =>
-      `<div class="li"><div class="grow"><b>${esc(v.service || '—')}</b><div class="note">${esc(day(v.date, state.lang))}</div></div><span class="price">${money(v.amount)}</span></div>`).join('') || `<p class="empty card">${t('noVisits')}</p>`}</div>`;
+    <div class="row" style="justify-content:space-between;margin-top:20px"><h3 style="margin:0">${t('visits')}</h3>${a.visits.length ? `<span class="note">${t('total')}: <b>${money(a.membership.spend)}</b></span>` : ''}</div>
+    <div class="list" style="margin-top:8px">${a.visits.map((v) =>
+      `<div class="li"><div class="grow"><b>${esc(v.refund ? t('refund') + (v.service ? ' · ' + v.service : '') : (v.service || '—'))}</b><div class="note">${esc(day(v.date, state.lang))}</div></div><span class="price"${v.refund ? ' style="color:var(--mute)"' : ''}>${money(v.amount)}</span></div>`).join('') || `<p class="empty card">${t('noVisits')}</p>`}</div>`;
 }
 
 // A category whose services are split (laser: Kadın / Erkek) first shows the two choices, then that side's list.
@@ -313,6 +340,7 @@ function viewGifts() {
   const link = `${location.origin}/?ref=${encodeURIComponent(r.code)}`;
   screen.innerHTML = `<h2>${t('giftsTitle')}</h2>
     <div class="list">${a.gifts.map((g) => `<div class="li"><span class="pill">${esc(t('kind_' + g.kind))}</span><div class="grow"><b>${esc(L(g, 'title'))}</b>${g.expires_on ? `<div class="note">${t('until')}: ${esc(day(g.expires_on, state.lang))}</div>` : ''}</div></div>`).join('') || `<p class="empty card">${t('noGift')}</p>`}</div>
+    ${(a.gift_history || []).length ? `<h3 style="margin-top:20px">${t('pastGifts')}</h3><div class="list">${a.gift_history.map((g) => `<div class="li" style="opacity:.75"><span class="pill">${esc(t('kind_' + g.kind))}</span><div class="grow"><b>${esc(L(g, 'title'))}</b><div class="note">${esc(t('g_' + g.state))}${g.at ? ' · ' + esc(day(g.at, state.lang)) : ''}${g.note ? ' · ' + esc(g.note) : ''}</div></div></div>`).join('')}</div>` : ''}
     ${r.enabled ? `<div class="card" style="margin-top:18px"><h3>${t('refTitle')}</h3><p class="note">${esc(t('refSub', { g: L(r, 'gift'), w: L(r, 'welcome') }))}</p>
       <div class="row" style="flex-wrap:nowrap"><div class="grow"><span class="note">${t('refCode')}</span><div style="font-size:20px;font-weight:800;letter-spacing:.06em">${esc(r.code)}</div></div><button class="btn ghost sm" id="cpr">${t('copy')}</button></div>
       <button class="btn gold block" id="shr" style="margin-top:12px">${t('share')}</button>

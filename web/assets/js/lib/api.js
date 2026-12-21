@@ -56,6 +56,7 @@ export function connect(app) {
     reverseCredit: (entryId) => rpc('staff_credit_reverse', { p_entry: entryId }),
     useGift: (id) => rpc('staff_gift_use', { p_gift: id }),
     undoGift: (id) => rpc('staff_gift_undo', { p_gift: id }),
+    useGiftService: (id, note) => rpc('staff_gift_use_service', { p_gift: id, p_note: note }),
     giftLookup: (code) => rpc('staff_gift_lookup', { p_code: code }),
     giftSell: (code, amount, holder, register) => rpc('staff_gift_sell', { p_code: code, p_amount: amount, p_op_id: crypto.randomUUID(), p_holder: holder || null, p_register: !!register }),
     giftUse: (code, amount, user, phone) => rpc('staff_gift_use', { p_code: code, p_amount: amount, p_op_id: crypto.randomUUID(), p_note: null, p_user_name: user || null, p_user_phone: phone || null }),

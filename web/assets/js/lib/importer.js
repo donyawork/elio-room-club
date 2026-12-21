@@ -13,6 +13,7 @@ export const KINDS = {
       service: ['hizmet', 'hizmet adi', 'islem', 'service', 'aciklama', 'urun hizmet'],
       amount: ['tutar', 'toplam', 'amount', 'fiyat', 'odenen', 'net tutar', 'toplam tutar'],
       ref: ['adisyon no', 'fis no', 'no', 'ref', 'adisyon'],
+      kind: ['tur', 'islem turu', 'islem tipi', 'tip', 'type', 'hareket', 'hareket turu'],
     },
     required: ['date', 'phone', 'amount'],
   },
@@ -111,7 +112,12 @@ export function toRows(kind, table, { map, headerIdx }) {
   const out = [];
   for (const r of table.slice(headerIdx + 1)) {
     const g = (f) => (map[f] === undefined ? '' : r[map[f]]);
-    if (kind === 'payments') out.push({ date: toISODate(g('date')), phone: String(g('phone')), service: String(g('service') ?? '').trim(), amount: toAmount(g('amount')), ref: String(g('ref') ?? '').trim() || undefined });
+    if (kind === 'payments') {
+      // a refund (iade) row lowers the total: its amount is made negative
+      let amount = toAmount(g('amount'));
+      if (amount != null && /iade|refund/.test(fold(g('kind')) + ' ' + fold(g('service')))) amount = -Math.abs(amount);
+      out.push({ date: toISODate(g('date')), phone: String(g('phone')), service: String(g('service') ?? '').trim(), amount, ref: String(g('ref') ?? '').trim() || undefined });
+    }
     else if (kind === 'appointments') {
       const d = toISODate(g('date')), tm = toTime(g('time')) || toTime(g('date')) || '00:00';
       out.push({ datetime: d ? `${d}T${tm}` : null, phone: String(g('phone')), service: String(g('service') ?? '').trim(), staff: String(g('staff') ?? '').trim(), status: statusOf(g('status')) });
