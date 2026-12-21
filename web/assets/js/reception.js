@@ -29,7 +29,7 @@ function render() {
           <div><label for="nn">Ad soyad</label><input id="nn" autocomplete="off"></div>
           <div><label for="np">Telefon</label><input id="np" inputmode="tel" placeholder="05xx xxx xx xx"></div>
           <p class="err-text" id="ne"></p><button class="btn">Üye oluştur</button></form>
-        <p class="note" style="margin:10px 0 0">Müşteri aynı numarayla uygulamaya girince bu kayıt ona bağlanır.</p></div>
+        <p class="note" style="margin:10px 0 0">Müşteri uygulamada aynı numarayla üye olunca hesabı bu kayda bağlanır; ilk ziyarette burada onaylarsınız.</p></div>
     </div>
     <div id="profile" class="card"><p class="note" style="margin:0">Bir müşteri seçin ya da QR okutun.</p></div>
   </div></div>`;
@@ -68,16 +68,27 @@ async function search(text) {
 function openBest(text) {
   packMode = false;
   if (gift && !results.length) return renderGift(gift);
-  if (results.length === 1) return openCustomer(results[0].id);
+  // the QR shown in the customer's own app: scanning it at the desk also confirms their app account
+  if (results.length === 1) return openCustomer(results[0].id, { fromAppQr: /^\s*ERQ-/i.test(text) });
   if (!results.length && $('#res [data-newgift]')) renderGift({ code: text.trim(), state: 'new' });
 }
 
-async function openCustomer(id) {
+async function openCustomer(id, opts = {}) {
+  const fresh = current !== id;
   current = id; delete $('#profile').dataset.gift;
   $$('#res [data-id]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.id === id)));
   const p = $('#profile');
   p.innerHTML = '<div class="skeleton" style="height:320px"></div>';
-  try { renderProfile(await api.customer(id)); } catch (e) { p.innerHTML = `<p class="err-text">${esc(errorText(e))}</p>`; }
+  try {
+    const d = await api.customer(id);
+    if (opts.fromAppQr && d.profile.app_linked && !d.profile.app_verified) {
+      await api.appVerify(id); d.profile.app_verified = true;
+      toast(`${d.profile.full_name} · uygulama hesabı onaylandı. Bu kişi değilse profilde bağlantıyı kaldırın.`);
+    }
+    renderProfile(d);
+  } catch (e) { p.innerHTML = `<p class="err-text">${esc(errorText(e))}</p>`; }
+  // on a phone the profile is below the search; bring it into view when a new customer is opened
+  if (fresh && innerWidth < 800) p.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 const reload = () => current && openCustomer(current);
 
@@ -89,8 +100,19 @@ function renderProfile(d) {
       <div class="grow"><div class="big">${esc(p.full_name)}</div>
         <div class="note">${esc(p.member_id)} · ${esc(prettyPhone(p.phone))}${d.last_visit ? ' · son ziyaret ' + esc(day(d.last_visit)) : ''} · ${p.has_app ? 'uygulamada' : 'uygulamaya girmedi'}</div></div>
       <span class="pill" style="font-size:14px">${esc(tier?.name_tr || 'Üye')}</span></div>
-    <div class="benefit">${tier ? `<span class="note">Dr Clinic'te uygulanacak</span><b>${esc(tier.benefit_tr)}</b>` : '<b>Henüz seviye yok</b>'}
-      <span class="note">Son ${m.window_months} ay: ${money(m.spend)}${m.next ? ` · ${esc(m.next.name_tr)} için ${money(m.next.remaining)} kaldı` : ''}</span></div>
+    <div class="benefit">${tier ? `<b>${esc(tier.name_tr)} üye${tier.manual ? ' (elle verildi)' : ''}</b>` : '<b>Henüz seviye yok</b>'}
+      <span class="note" style="display:block">Toplam ödeme: <span style="font-weight:800;color:var(--ink)">${money(m.spend)}</span>${m.start ? ` · ilk ödeme ${esc(day(m.start))}` : ' · henüz ödeme yok'}</span>
+      <span class="note" style="display:block">${m.state === 'top' ? 'En üst seviyede, tüm hediyeler kazanıldı.' : m.state === 'closed' ? 'Hedef süreleri doldu; toplam korunuyor.' : m.next ? (m.state === 'new' ? 'Henüz ödeme yok · ilk ödemeyle Bronze olur.' : `${m.next.kind === 'gift' ? `${money(m.next.gift_amount)} hediye` : `${esc(m.next.name_tr)} (+${money(m.next.gift_amount)} hediye)`} için ${money(m.next.remaining)} kaldı · son gün ${esc(day(m.next.deadline))} (${m.next.days_left} gün)`) : ''}</span>
+      <span class="note" style="display:block">Hediyeler: ${m.tiers.map((r) => `${r.passed ? '✓' : r.missed ? '✗' : '○'} ${money(r.gift_target)} → ${money(r.gift_amount)}`).join(' · ')}</span></div>
+    ${appBox(p)}
+    ${phonesBox(d)}
+    <details class="card light" style="margin:-4px 0 12px;padding:10px 14px" ${m.manual ? 'open' : ''}><summary class="link">${m.manual ? `Elle verilen seviye: <b>${esc((m.tiers.find((t) => t.key === m.manual.key) || {}).name_tr || m.manual.key)}</b>${m.manual.until ? ` · ${esc(day(m.manual.until))} tarihine kadar` : ' · süresiz'}${m.manual.expired ? ' (süresi doldu)' : ''}${m.manual.note ? ` · ${esc(m.manual.note)}` : ''}` : 'Seviyeyi elle ver'}</summary>
+      <form id="mt" class="stack" style="margin-top:8px">
+        <div class="grid2"><div><label for="mtk">Seviye</label><select id="mtk"><option value="">Yok (harcamaya göre)</option>${m.tiers.map((t) => `<option value="${esc(t.key)}" ${m.manual?.key === t.key ? 'selected' : ''}>${esc(t.name_tr)}</option>`).join('')}</select></div>
+          <div><label for="mtu">Son gün <span class="note">(boş = süresiz)</span></label><input id="mtu" type="date" value="${esc(m.manual?.until || '')}"></div></div>
+        <div><label for="mtn">Not <span class="note">(ör. Davet 17.12)</span></label><input id="mtn" maxlength="80" value="${esc(m.manual?.note || '')}"></div>
+        <button class="btn sm">Kaydet</button>
+        <p class="note" style="margin:0">Müşteri, harcamasına göre hak ettiği seviye ile burada verilen seviyeden yüksek olanı görür.</p></form></details>
     ${d.birthday_soon ? `<div class="alert">Doğum günü yakın: ${esc(day(p.birthday, 'tr', { day: 'numeric', month: 'long' }))}${d.gifts.some((g) => g.kind === 'birthday') ? ' · doğum günü hediyesi hazır' : ''}</div>` : ''}
     ${p.referred_by || d.referrals ? `<p class="note" style="margin:0 0 12px">${p.referred_by ? `Davet eden: <button class="link" data-open="${esc(p.referred_by.id)}">${esc(p.referred_by.full_name)}</button>` : ''}${p.referred_by && d.referrals ? ' · ' : ''}${d.referrals ? `${d.referrals} arkadaş davet etti` : ''}</p>` : ''}
     <div class="grid2">
@@ -105,20 +127,29 @@ function renderProfile(d) {
           <span class="num">${l.amount > 0 ? '+' : ''}${money(l.amount)}${l.kind !== 'reversal' && !l.reversed ? ` <button class="link" data-rev="${esc(l.id)}">geri al</button>` : ''}</span></div>`).join('')}</div>` : ''}
       </div>
       <div class="card light"><h3>Hediyeler</h3>${d.gifts.map((g) => `<div class="row" style="margin-bottom:10px"><span class="grow"><span class="pill" style="margin-inline-end:6px">${{ birthday: 'Doğum günü', referral: 'Davet', tier: 'Seviye', campaign: 'Kampanya', manual: 'Hediye' }[g.kind] || 'Hediye'}</span>${esc(g.title_tr)}${g.expires_on ? `<br><span class="note">son gün ${esc(day(g.expires_on))}</span>` : ''}</span>
-          <button class="btn sm" data-gift="${esc(g.id)}">Kullandır</button></div>`).join('') || '<p class="note" style="margin:0">Kullanılmamış hediye yok.</p>'}</div>
+          <button class="btn sm" data-gift="${esc(g.id)}" data-tiergift="${g.kind === 'tier' ? '1' : ''}">Kullandır</button></div>
+          ${g.kind === 'tier' ? `<form class="row" data-gform="${esc(g.id)}" hidden style="flex-wrap:nowrap;margin:-4px 0 12px"><input placeholder="Hangi hizmet verildi? (ör. Head SPA)" aria-label="Verilen hizmet" required><button class="btn sm">Onayla</button></form>` : ''}`).join('') || '<p class="note" style="margin:0">Kullanılmamış hediye yok.</p>'}
+        ${(d.gift_history || []).length ? `<details style="margin-top:6px"><summary class="link">Geçmiş hediyeler</summary>${d.gift_history.map((g) => `<div class="note" style="padding:3px 0">${esc(g.title_tr)} · ${{ used: 'kullanıldı', expired: 'süresi doldu', cancelled: 'iptal' }[g.state]}${g.at ? ' ' + esc(day(g.at)) : ''}${g.note ? ' · ' + esc(g.note) : ''}</div>`).join('')}</details>` : ''}</div>
     </div>
+    <details class="card light" style="margin-top:12px"><summary class="link"><b>Ödemeler ve hizmetler</b> · ${d.visits?.length || 0} kayıt · toplam ${money(m.spend)}</summary>
+      ${(d.visits || []).map((v) => `<div class="row note" style="justify-content:space-between;padding:4px 0;flex-wrap:nowrap"><span>${esc(day(v.date))} · ${esc(v.refund ? 'İade' + (v.service ? ' · ' + v.service : '') : (v.service || '—'))}</span><span class="num">${money(v.amount)}</span></div>`).join('') || '<p class="note">Kayıt yok. Ödemeler Dr Clinic dosyasından içe aktarılır.</p>'}</details>
     <div class="card light" style="margin-top:12px"><h3>Randevu</h3><p class="note" style="margin:0">${nextA ? esc(dateTime(nextA.starts_at)) + ' · ' + esc(nextA.service || '') + (nextA.staff ? ' · ' + esc(nextA.staff) : '') : 'Planlanmış randevu yok.'}</p></div>
     <div class="card light" style="margin-top:12px"><h3>Fiziksel kart</h3>
       ${d.cards.map((k) => `<div class="row" style="margin-bottom:8px"><span class="grow num">${esc(k.code)}</span><button class="link" data-revoke="${esc(k.code)}">kaybolduysa iptal et</button></div>`).join('') || '<p class="note">Bağlı kart yok.</p>'}
       <form id="kb" class="row" style="flex-wrap:nowrap"><input id="kbc" placeholder="Yeni kartın kodunu okut" aria-label="Kart kodu" autocomplete="off"><button class="btn ghost sm">Kart bağla</button></form></div>`;
 
+  bindAppBox(p); bindPhonesBox(d);
+  $('#mt').onsubmit = (e) => { e.preventDefault();
+    busy($('#mt .btn'), async () => { try { await api.setManualTier(p.id, $('#mtk').value || null, $('#mtu').value || null, $('#mtn').value || null); toast('Seviye kaydedildi'); reload(); } catch (x) { fail(x); } }); };
   $('#cu').onsubmit = (e) => { e.preventDefault(); const v = Number($('#cua').value);
     busy($('#cu .btn'), async () => { try { const r = await api.useCredit(p.id, v); toast(`${money(v)} krediden düşüldü · kalan ${money(r.balance)}`, { undo: () => undo(r.entry_id) }); reload(); } catch (x) { fail(x); } }); };
   $('#cl').onsubmit = (e) => { e.preventDefault(); const paid = $('#clp').value === '' ? null : Number($('#clp').value), credit = Number($('#clc').value);
     busy($('#cl .btn'), async () => { try { const r = await api.loadCredit(p.id, credit, paid); toast(`${money(credit)} kredi yüklendi`, { undo: () => undo(r.entry_id) }); reload(); } catch (x) { fail(x); } }); };
   $$('[data-rev]').forEach((b) => (b.onclick = () => undo(b.dataset.rev)));
   $$('#profile [data-open]').forEach((b) => (b.onclick = () => openCustomer(b.dataset.open)));
-  $$('[data-gift]').forEach((b) => (b.onclick = () => busy(b, async () => {
+  $$('[data-gform]').forEach((f) => (f.onsubmit = (e) => { e.preventDefault(); const id = f.dataset.gform, note = $('input', f).value;
+    busy($('.btn', f), async () => { try { await api.useGiftService(id, note); toast('Hediye kullanıldı', { undo: async () => { try { await api.undoGift(id); reload(); } catch (x) { fail(x); } } }); reload(); } catch (x) { fail(x); } }); }));
+  $$('[data-gift]').forEach((b) => (b.onclick = () => b.dataset.tiergift ? (() => { const f = $(`[data-gform="${b.dataset.gift}"]`); f.hidden = false; $('input', f).focus(); })() : busy(b, async () => {
     try { await api.useGift(b.dataset.gift); toast('Hediye kullanıldı', { undo: async () => { try { await api.undoGift(b.dataset.gift); reload(); } catch (x) { fail(x); } } }); reload(); } catch (x) { fail(x); } })));
   $$('[data-revoke]').forEach((b) => (b.onclick = async () => {
     if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'emin misiniz? tekrar basın'; return; }
@@ -126,6 +157,69 @@ function renderProfile(d) {
   }));
   $('#kb').onsubmit = (e) => { e.preventDefault();
     busy($('#kb .btn'), async () => { try { const r = await api.assignCard(p.id, $('#kbc').value); toast(`Kart bağlandı: ${r.code}`); reload(); } catch (x) { fail(x); } }); };
+}
+
+// App account: e-mail + password. A self-made account sees its history only after reception confirms the person.
+function appBox(p) {
+  if (!p.app_linked) return `<details class="card light" style="margin:-4px 0 12px;padding:10px 14px"><summary class="link">Uygulama hesabı yok · hesap oluştur</summary>
+    <form id="ac" class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="ace" type="email" inputmode="email" autocapitalize="off" placeholder="Müşterinin e-posta adresi" aria-label="E-posta"><button class="btn sm">Hesap oluştur</button></form>
+    <p class="note" style="margin:6px 0 0">Sistem geçici bir şifre verir; müşteri ilk girişte kendi şifresini belirler. Hesap onaylı başlar.</p><div id="tp"></div></details>`;
+  if (!p.app_verified) return `<div class="alert" style="margin:-4px 0 12px"><b>Uygulama hesabı onay bekliyor</b> · ${esc(p.email || '')}
+    <p class="note" style="margin:4px 0 8px">En kolayı: müşterinin uygulamasındaki QR kodu okutun, hesap kendiliğinden onaylanır. Ya da kişinin ${esc(p.full_name)} olduğunu kontrol edip "Onayla"ya basın.</p>
+    <div class="row"><button class="btn sm" id="av">Onayla</button><button class="btn ghost sm" id="au">Bu kişi değil · bağlantıyı kaldır</button></div></div>`;
+  return `<p class="note" style="margin:-4px 0 12px">Uygulama: ${esc(p.email || '')} · onaylı · <button class="link" id="atp">şifresini unuttu · geçici şifre ver</button> · <button class="link" id="au">bu kişi değil · bağlantıyı kaldır</button></p><div id="tp"></div>`;
+}
+// Extra numbers and merging two records of the same person
+function phonesBox(d) {
+  const p = d.profile, extra = d.phones || [], lonely = p.app_linked && !(d.visits || []).length && !d.last_visit;
+  return `<details class="card light" style="margin:-4px 0 12px;padding:10px 14px" ${lonely ? 'open' : ''}><summary class="link">Telefonlar${extra.length ? ` (${extra.length + 1})` : ''} · kayıt birleştir</summary>
+    <div class="note" style="margin-top:8px">Ana numara: <b>${esc(prettyPhone(p.phone))}</b>${extra.map((ph) => `<br>Ek numara: <b>${esc(prettyPhone(ph))}</b> <button class="link" data-rmph="${esc(ph)}">kaldır</button>`).join('')}</div>
+    <form id="pa" class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="pan" inputmode="tel" placeholder="Ek numara ekle: 05xx xxx xx xx" aria-label="Ek numara"><button class="btn ghost sm">Ekle</button></form>
+    <p class="note" style="margin:6px 0 0">Dr Clinic ödemeleri ve uygulama kaydı, ana veya ek numaralardan biriyle bu kişiye bağlanır.</p>
+    <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
+      ${lonely ? '<p class="note" style="margin:0 0 6px"><b>Bu kayıt boş.</b> Müşteri uygulamaya farklı bir numarayla üye olduysa salondaki eski kaydını bulup birleştirin.</p>' : ''}
+      <label for="mq">Bu kaydı başka bir kayıtla birleştir</label>
+      <input id="mq" placeholder="Eski kaydı ara: isim veya telefon" autocomplete="off"><div id="mres" class="results" style="margin-top:6px"></div>
+      <p class="note" style="margin:6px 0 0">Bu kayıttaki her şey (uygulama hesabı, ödemeler, hediyeler, numara) seçtiğiniz kayda taşınır, bu kayıt silinir.</p></div></details>`;
+}
+function bindPhonesBox(d) {
+  const p = d.profile;
+  $('#pa').onsubmit = (e) => { e.preventDefault(); busy($('#pa .btn'), async () => { try { await api.phoneAdd(p.id, $('#pan').value); toast('Numara eklendi'); reload(); } catch (x) { fail(x); } }); };
+  $$('[data-rmph]').forEach((b) => (b.onclick = () => {
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'emin misiniz?'; return; }
+    busy(b, async () => { try { await api.phoneRemove(p.id, b.dataset.rmph); toast('Numara kaldırıldı'); reload(); } catch (x) { fail(x); } });
+  }));
+  let t, seq = 0;
+  $('#mq').oninput = () => { clearTimeout(t); t = setTimeout(async () => {
+    const q = $('#mq').value.trim(), my = ++seq, box = $('#mres');
+    if (q.length < 2) { box.innerHTML = ''; return; }
+    try {
+      const r = await api.search(q); if (my !== seq) return;
+      const list = r.results.filter((c) => c.id !== p.id);
+      box.innerHTML = list.map((c) => `<button type="button" data-into="${esc(c.id)}" data-nm="${esc(c.full_name)}"><span class="dot tier-${esc(c.tier || 'NONE')}"></span><span class="grow"><b>${esc(c.full_name)}</b><span class="note"> · ${esc(c.member_id)} · …${esc(c.phone_last4)}</span></span><span class="pill">birleştir</span></button>`).join('') || '<p class="note">Bulunamadı.</p>';
+      $$('[data-into]', box).forEach((b) => (b.onclick = () => {
+        if (!b.dataset.sure) { b.dataset.sure = '1'; $('.pill', b).textContent = `${p.full_name} → ${b.dataset.nm} · emin misiniz? tekrar basın`; return; }
+        busy(b, async () => { try { const r2 = await api.merge(p.id, b.dataset.into); toast('Kayıtlar birleştirildi'); current = null; openCustomer(r2.id); } catch (x) { fail(x); } });
+      }));
+    } catch (x) { fail(x); }
+  }, 250); };
+}
+
+const tempPwBox = (r) => `<div class="alert" style="margin:8px 0 12px"><b>Geçici şifre: <span class="num" style="font-size:20px;letter-spacing:.08em;user-select:all">${esc(r.password)}</span></b>
+  <p class="note" style="margin:4px 0 0">${r.email ? esc(r.email) + ' · ' : ''}Müşteriye söyleyin; bu ekrandan çıkınca bir daha gösterilmez. İlk girişte kendi şifresini belirleyecek.</p></div>`;
+function bindAppBox(p) {
+  const ac = $('#ac');
+  if (ac) ac.onsubmit = (e) => { e.preventDefault(); busy($('#ac .btn'), async () => {
+    try { const r = await api.appCreate(p.id, $('#ace').value); toast('Uygulama hesabı oluşturuldu'); await reload(); const tp = $('#tp'); if (tp) tp.innerHTML = tempPwBox(r); } catch (x) { fail(x); } }); };
+  const av = $('#av');
+  if (av) av.onclick = () => busy(av, async () => { try { await api.appVerify(p.id); toast('Hesap onaylandı'); reload(); } catch (x) { fail(x); } });
+  const au = $('#au');
+  if (au) au.onclick = () => {
+    if (!au.dataset.sure) { au.dataset.sure = '1'; au.textContent = 'emin misiniz? tekrar basın'; return; }
+    busy(au, async () => { try { await api.appUnlink(p.id); toast('Bağlantı kaldırıldı'); reload(); } catch (x) { fail(x); } });
+  };
+  const atp = $('#atp');
+  if (atp) atp.onclick = () => busy(atp, async () => { try { const r = await api.appTempPassword(p.id); $('#tp').innerHTML = tempPwBox(r); } catch (x) { fail(x); } });
 }
 
 async function undo(entryId) {

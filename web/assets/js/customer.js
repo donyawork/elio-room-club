@@ -10,15 +10,23 @@ const LOGO = '/assets/img/logo.jpg';
 
 const T = {
   tr: {
-    welcome: 'Hoş geldin', welcomeSub: 'Telefon numaranla giriş yap ya da üyeliğini başlat. Şifre yok.',
+    welcome: 'Hoş geldin', welcomeSub: 'E-posta adresin ve şifrenle giriş yap.', email: 'E-posta', password: 'Şifre', password2: 'Şifre (tekrar)', pwHint: 'En az 8 karakter',
+    signIn: 'Giriş yap', signUp: 'Üye ol', noAccount: 'Hesabın yok mu?', haveAccount: 'Zaten üye misin?', forgot: 'Şifremi unuttum',
+    forgotTxt: 'Resepsiyondan geçici şifre iste. Giriş yaptıktan sonra kendi şifreni belirlersin.', joinStart: 'Üyeliğini başlat', joinStartSub: 'Önce e-posta ve şifre belirle.',
+    newPwTitle: 'Kendi şifreni belirle', newPwSub: 'Geçici şifreyle giriş yaptın. Devam etmek için sadece senin bildiğin yeni bir şifre seç.', save: 'Kaydet',
+    changePw: 'Şifre değiştir', pwSaved: 'Şifren değiştirildi', phoneNote: 'Salondaki kaydınla eşleşmesi için salona verdiğin numarayı yaz.',
+    pendTitle: 'Hesabın onay bekliyor', pendSub: 'Bir sonraki ziyaretinde bu QR kodu resepsiyona göster. Onaylandıktan sonra seviyen, ödemelerin ve hediyelerin burada görünür.',
     phone: 'Cep telefonu', sendCode: 'Kod gönder', codeTitle: 'SMS kodunu gir', codeSub: '{p} numarasına 6 haneli bir kod gönderdik.',
     verify: 'Doğrula', resendIn: 'Yeni kod {s} sn sonra', resend: 'Kodu tekrar gönder', resent: 'Yeni kod gönderildi', changeNo: 'Numarayı değiştir',
-    joinTitle: 'Kulübe katıl', joinSub: 'Kartını oluşturmak için iki bilgi yeterli.', consentTitle: 'Hoş geldin, {n}', consentSub: 'Salon kaydın bulundu. Devam etmek için onayın gerekli.',
+    joinTitle: 'Kulübe katıl', joinSub: 'Kartını oluşturmak için birkaç bilgi yeterli.', consentTitle: 'Hoş geldin, {n}', consentSub: 'Salon kaydın bulundu. Devam etmek için onayın gerekli.',
     name: 'Ad soyad', bday: 'Doğum günü (isteğe bağlı)', bdayNote: 'Doğum gününde sana özel bir hediye için.',
     kvkk: 'Kişisel verilerimin işlenmesine ilişkin <a href="/kvkk.html" target="_blank" rel="noopener">Aydınlatma Metni</a>\'ni okudum.',
     mkt: 'Kampanya ve fırsatlardan SMS ile haberdar olmak istiyorum (isteğe bağlı).', create: 'Devam et',
-    hi: 'Merhaba', member: 'Üye', tapQr: 'QR için karta dokun', spent: 'Son {w} ay harcaman', toNext: '{x} daha harcarsan {t} olursun', top: 'En üst seviyedesin',
-    perks: 'Avantajların', noPerk: 'Avantajlar {t} seviyesinde açılır.', credit: 'Kredi bakiyen', gifts: 'Hediyeler', next: 'Sıradaki randevun', none: 'Planlanmış randevun yok.',
+    hi: 'Merhaba', member: 'Üye', tapQr: 'QR için karta dokun', spent: 'Toplam harcaman', spentSince: '{d} tarihindeki ilk ödemenden beri', toNext: '{t} için {x} daha', toGift: '{g} hediye için {x} daha', plusGift: '+ {g} hediye', firstPay: 'ilk ödemeyle', giftAt: '{x} harcamada {g} hediye', giftWon: 'Hediye kazanıldı · {d}', bronzeFirst: 'İlk ödemenle {t} üye olursun.', byDay: 'son gün {d} · {n} gün kaldı', top: 'En üst seviyedesin. Tebrikler!',
+    closed: 'Bu dönemin hedef süreleri doldu. Toplamın korunur; yeni hedefler yakında.', startHint: 'İlk ödemenden itibaren {m} ay içinde {x} harcarsan {t} olursun.',
+    within: '{m} ay içinde', reached: 'Ulaşıldı · {d}', missed: 'Süresi doldu', until2: 'Son gün {d}', giftOf: '{x} değerinde hizmet hediyesi',
+    perks: 'Nasıl çalışır?', perksBody: 'Seviyen, ilk ödemenden itibaren yaptığın harcamalarla belirlenir. Her hedefe ulaştığında bir hizmet hediyesi kazanırsın (bir kez). Hediyeler nakit değildir, faturadan düşülmez ve {m} ay geçerlidir.',
+    total: 'Toplam', refund: 'İade', pastGifts: 'Geçmiş hediyeler', g_used: 'Kullanıldı', g_expired: 'Süresi doldu', g_cancelled: 'İptal', credit: 'Kredi bakiyen', gifts: 'Hediyeler', next: 'Sıradaki randevun', none: 'Planlanmış randevun yok.',
     home: 'Ana sayfa', appts: 'Randevular', svc: 'Hizmetler', giftsTab: 'Hediyeler',
     book: 'WhatsApp ile randevu al', bookMsg: 'Merhaba, ELIO ROOM\'dan randevu almak istiyorum. Üye no: {id}', upcoming: 'Yaklaşan', visits: 'Geçmiş ziyaretler', noVisits: 'Henüz ziyaret kaydı yok.',
     services: 'Hizmetler ve fiyatlar', from: '{p}\'den başlayan', nSvc: '{n} hizmet', ourSvc: 'Hizmetlerimiz', seeAll: 'Tümü', svcLead: 'Her bakım, uzman ellerde ve sakin bir ortamda.', nCat: '{n} kategori', seg_kadin: 'Kadın', seg_erkek: 'Erkek', segPick: 'Önce seçin:',
@@ -29,15 +37,23 @@ const T = {
     install: 'Ana ekrana ekle', installSub: 'Safari\'de Paylaş ▸ Ana Ekrana Ekle; Chrome\'da ⋮ ▸ Uygulamayı yükle.', retry: 'Tekrar dene',
   },
   en: {
-    welcome: 'Welcome', welcomeSub: 'Sign in with your phone number or start your membership. No password.',
+    welcome: 'Welcome', welcomeSub: 'Sign in with your e-mail and password.', email: 'E-mail', password: 'Password', password2: 'Password (again)', pwHint: 'At least 8 characters',
+    signIn: 'Sign in', signUp: 'Join', noAccount: 'No account yet?', haveAccount: 'Already a member?', forgot: 'Forgot password',
+    forgotTxt: 'Ask reception for a temporary password. After signing in you choose your own.', joinStart: 'Start your membership', joinStartSub: 'First choose an e-mail and password.',
+    newPwTitle: 'Choose your password', newPwSub: 'You signed in with a temporary password. Choose a new one that only you know.', save: 'Save',
+    changePw: 'Change password', pwSaved: 'Your password was changed', phoneNote: 'Use the number you gave the salon so we can match your record.',
+    pendTitle: 'Your account is waiting for approval', pendSub: 'Show this QR code at reception on your next visit. After approval your tier, payments and gifts appear here.',
     phone: 'Mobile number', sendCode: 'Send code', codeTitle: 'Enter the SMS code', codeSub: 'We sent a 6-digit code to {p}.',
     verify: 'Verify', resendIn: 'New code in {s}s', resend: 'Resend code', resent: 'New code sent', changeNo: 'Change number',
-    joinTitle: 'Join the club', joinSub: 'Two details and your card is ready.', consentTitle: 'Welcome, {n}', consentSub: 'We found your salon record. Please confirm to continue.',
+    joinTitle: 'Join the club', joinSub: 'A few details and your card is ready.', consentTitle: 'Welcome, {n}', consentSub: 'We found your salon record. Please confirm to continue.',
     name: 'Full name', bday: 'Birthday (optional)', bdayNote: 'For a gift on your birthday.',
     kvkk: 'I have read the <a href="/kvkk.html" target="_blank" rel="noopener">privacy notice</a> on how my data is processed.',
     mkt: 'Send me offers and campaigns by SMS (optional).', create: 'Continue',
-    hi: 'Hello', member: 'Member', tapQr: 'Tap the card for your QR', spent: 'Your spend, last {w} months', toNext: 'Spend {x} more to reach {t}', top: 'You are at the top tier',
-    perks: 'Your perks', noPerk: 'Perks unlock at {t}.', credit: 'Credit balance', gifts: 'Gifts', next: 'Next appointment', none: 'No upcoming appointment.',
+    hi: 'Hello', member: 'Member', tapQr: 'Tap the card for your QR', spent: 'Your total spend', spentSince: 'since your first payment on {d}', toNext: '{x} more for {t}', toGift: '{x} more for a {g} gift', plusGift: '+ {g} gift', firstPay: 'with the first payment', giftAt: '{g} gift at {x}', giftWon: 'Gift earned · {d}', bronzeFirst: 'Your first payment makes you {t}.', byDay: 'by {d} · {n} days left', top: 'You are at the top tier. Congratulations!',
+    closed: 'The target dates of this period have passed. Your total is kept; new targets are coming.', startHint: 'Spend {x} within {m} months of your first payment to reach {t}.',
+    within: 'within {m} months', reached: 'Reached · {d}', missed: 'Time is up', until2: 'By {d}', giftOf: 'A treatment gift worth {x}',
+    perks: 'How it works', perksBody: 'Your tier is set by what you spend from your first payment on. Each target you reach gives you a treatment gift (once). Gifts are not cash, are not taken off the bill, and are valid for {m} month(s).',
+    total: 'Total', refund: 'Refund', pastGifts: 'Past gifts', g_used: 'Used', g_expired: 'Expired', g_cancelled: 'Cancelled', credit: 'Credit balance', gifts: 'Gifts', next: 'Next appointment', none: 'No upcoming appointment.',
     home: 'Home', appts: 'Visits', svc: 'Services', giftsTab: 'Gifts',
     book: 'Book on WhatsApp', bookMsg: 'Hello, I would like to book at ELIO ROOM. Member no: {id}', upcoming: 'Upcoming', visits: 'Past visits', noVisits: 'No visits yet.',
     services: 'Services and prices', from: 'from {p}', nSvc: '{n} services', ourSvc: 'Our services', seeAll: 'All', svcLead: 'Every treatment in expert hands, in a calm room.', nCat: '{n} categories', seg_kadin: 'Women', seg_erkek: 'Men', segPick: 'Choose first:',
@@ -75,7 +91,7 @@ const savedRef = () => { try { return localStorage.getItem('elio-ref') || ''; } 
 async function boot() {
   document.documentElement.lang = state.lang;
   const session = await api.auth.session();
-  if (!session) return renderPhone();
+  if (!session) return renderLogin('in');
   await loadAccount();
 }
 
@@ -84,11 +100,13 @@ async function loadAccount() {
     // prices are fetched fresh every time so a change in the admin panel shows at once
     const [acct, catalog] = await Promise.all([api.myAccount(), api.catalog().catch(() => state.catalog)]);
     state.acct = acct; state.catalog = catalog;
+    const u = await api.auth.user();
+    if (u?.user_metadata?.must_change_password) return renderNewPassword();
     if (acct.profile?.locale && !localStorage.getItem('elio-lang')) state.lang = acct.profile.locale;
     if (acct.status === 'needs_profile' || acct.status === 'needs_consent') return renderRegister();
     renderApp();
   } catch (e) {
-    if (['NOT_AUTHENTICATED', 'SESSION_EXPIRED'].includes(e.code)) { await api.auth.signOut(); return renderPhone(); }
+    if (['NOT_AUTHENTICATED', 'SESSION_EXPIRED', 'STAFF_ACCOUNT'].includes(e.code)) { await api.auth.signOut(); return renderLogin('in', e.code === 'STAFF_ACCOUNT' ? e : null); }
     screen.innerHTML = `<div class="boot"><p>${esc(errorText(e, state.lang))}</p><button class="btn" id="retry">${t('retry')}</button></div>`;
     $('#retry').onclick = () => loadAccount();
   }
@@ -97,51 +115,53 @@ async function loadAccount() {
 // ------------------------------------------------------------------ auth
 const authHead = (small) => `<div class="auth-head${small ? ' small' : ''}"><img src="${LOGO}" alt="ELIO ROOM" class="hero-logo"><div class="mark">ELIO ROOM</div></div>`;
 
-function renderPhone() {
+function renderLogin(mode, err) {
   tabs.hidden = true;
+  const up = mode === 'up';
   screen.innerHTML = `${authHead(false)}
-    <form class="auth-form" id="pf" novalidate>
-      <div><h2 style="margin:0 0 4px">${t('welcome')}</h2><p class="note" style="margin:0">${t('welcomeSub')}</p></div>
-      <div><label for="ph">${t('phone')}</label><div class="tel"><span>+90</span><input id="ph" inputmode="tel" autocomplete="tel-national" placeholder="5xx xxx xx xx"></div>
-      <p class="err-text" id="pe"></p></div>
-      <button class="btn block">${t('sendCode')}</button>
+    <form class="auth-form" id="lf" novalidate>
+      <div><h2 style="margin:0 0 4px">${up ? t('joinStart') : t('welcome')}</h2><p class="note" style="margin:0">${up ? t('joinStartSub') : t('welcomeSub')}</p></div>
+      <div><label for="em">${t('email')}</label><input id="em" type="email" inputmode="email" autocomplete="${up ? 'email' : 'username'}" autocapitalize="off"></div>
+      <div><label for="pw">${t('password')}</label><input id="pw" type="password" autocomplete="${up ? 'new-password' : 'current-password'}">${up ? `<p class="note" style="margin:4px 0 0">${t('pwHint')}</p>` : ''}</div>
+      ${up ? `<div><label for="pw2">${t('password2')}</label><input id="pw2" type="password" autocomplete="new-password"></div>` : ''}
+      <p class="err-text" id="le">${err ? esc(errorText(err, state.lang)) : ''}</p>
+      <button class="btn block ${up ? 'gold' : ''}">${up ? t('signUp') : t('signIn')}</button>
+      ${up ? '' : `<button type="button" class="link" id="fg" style="justify-self:center">${t('forgot')}</button><p class="note" id="fgt" hidden style="margin:0;text-align:center">${t('forgotTxt')}</p>`}
+      <p class="note" style="text-align:center;margin:4px 0 0">${up ? t('haveAccount') : t('noAccount')} <button type="button" class="link" id="sw">${up ? t('signIn') : t('signUp')}</button></p>
     </form>`;
-  const ph = $('#ph'); ph.focus();
-  if (state.phone) ph.value = state.phone.replace('+90', '');
-  $('#pf').onsubmit = (e) => {
+  $('#em').focus();
+  $('#sw').onclick = () => renderLogin(up ? 'in' : 'up');
+  if (!up) $('#fg').onclick = () => { $('#fgt').hidden = false; };
+  $('#lf').onsubmit = (e) => {
     e.preventDefault();
-    const p = normPhone(ph.value);
-    if (!p) { $('#pe').textContent = errorText({ code: 'PHONE_INVALID' }, state.lang); return; }
-    busy(e.submitter || $('#pf button'), async () => {
-      try { await api.auth.sendCode(p); state.phone = p; renderCode(); } catch (err) { $('#pe').textContent = errorText(err, state.lang); }
+    const em = $('#em').value.trim(), pw = $('#pw').value, le = $('#le');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { le.textContent = errorText({ code: 'EMAIL_INVALID' }, state.lang); return; }
+    if (up && pw.length < 8) { le.textContent = errorText({ code: 'PASSWORD_WEAK' }, state.lang); return; }
+    if (up && pw !== $('#pw2').value) { le.textContent = errorText({ code: 'PASSWORD_MISMATCH' }, state.lang); return; }
+    if (!pw) { le.textContent = errorText({ code: 'LOGIN_INVALID' }, state.lang); return; }
+    busy($('#lf .btn'), async () => {
+      try { if (up) await api.auth.signUp(em, pw); else await api.auth.signIn(em, pw); await loadAccount(); }
+      catch (x) { le.textContent = errorText(x, state.lang); }
     });
   };
 }
 
-function renderCode() {
-  let left = 60;
+function renderNewPassword() {
+  tabs.hidden = true;
   screen.innerHTML = `${authHead(true)}
-    <form class="auth-form" id="cf">
-      <button type="button" class="link" id="chg">← ${t('changeNo')}</button>
-      <div><h2 style="margin:0 0 4px">${t('codeTitle')}</h2><p class="note" style="margin:0">${esc(t('codeSub', { p: prettyPhone(state.phone) }))}</p></div>
-      <div class="otp" id="otp"></div><p class="err-text" id="ce"></p>
-      <button class="btn block" id="vb">${t('verify')}</button>
-      <p class="note" id="rs" style="text-align:center;margin:0"></p>
-    </form>`;
-  const submit = (code) => busy($('#vb'), async () => {
-    try { await api.auth.verify(state.phone, code); clearInterval(timer); await loadAccount(); }
-    catch (err) { $('#ce').textContent = errorText(err, state.lang); boxes.clear(); }
-  });
-  const boxes = otpBoxes($('#otp'), submit);
-  $('#cf').onsubmit = (e) => { e.preventDefault(); const code = $$('#otp input').map((b) => b.value).join(''); if (code.length === 6) submit(code); };
-  $('#chg').onclick = () => { clearInterval(timer); renderPhone(); };
-  const tick = () => {
-    const rs = $('#rs'); if (!rs) return clearInterval(timer);
-    if (left > 0) { rs.textContent = t('resendIn', { s: left-- }); return; }
-    rs.innerHTML = `<button type="button" class="link" id="rsb">${t('resend')}</button>`;
-    $('#rsb').onclick = async () => { try { await api.auth.sendCode(state.phone); toast(t('resent')); left = 60; } catch (err) { fail(err); } };
+    <form class="auth-form" id="nf" novalidate>
+      <div><h2 style="margin:0 0 4px">${t('newPwTitle')}</h2><p class="note" style="margin:0">${t('newPwSub')}</p></div>
+      <div><label for="n1">${t('password')}</label><input id="n1" type="password" autocomplete="new-password"><p class="note" style="margin:4px 0 0">${t('pwHint')}</p></div>
+      <div><label for="n2">${t('password2')}</label><input id="n2" type="password" autocomplete="new-password"></div>
+      <p class="err-text" id="ne"></p><button class="btn block">${t('save')}</button></form>`;
+  $('#n1').focus();
+  $('#nf').onsubmit = (e) => {
+    e.preventDefault();
+    const a = $('#n1').value, b = $('#n2').value;
+    if (a.length < 8) { $('#ne').textContent = errorText({ code: 'PASSWORD_WEAK' }, state.lang); return; }
+    if (a !== b) { $('#ne').textContent = errorText({ code: 'PASSWORD_MISMATCH' }, state.lang); return; }
+    busy($('#nf .btn'), async () => { try { await api.auth.changePassword(a); toast(t('pwSaved')); await loadAccount(); } catch (x) { $('#ne').textContent = errorText(x, state.lang); } });
   };
-  const timer = setInterval(tick, 1000); tick();
 }
 
 function renderRegister() {
@@ -151,7 +171,8 @@ function renderRegister() {
   screen.innerHTML = `${authHead(true)}
     <form class="auth-form" id="rf" novalidate>
       <div><h2 style="margin:0 0 4px">${isNew ? t('joinTitle') : esc(t('consentTitle', { n: name }))}</h2><p class="note" style="margin:0">${isNew ? t('joinSub') : t('consentSub')}</p></div>
-      ${isNew ? `<div><label for="fn">${t('name')}</label><input id="fn" autocomplete="name" required></div>` : ''}
+      ${isNew ? `<div><label for="fn">${t('name')}</label><input id="fn" autocomplete="name" required></div>
+      <div><label for="fp">${t('phone')}</label><div class="tel"><span>+90</span><input id="fp" inputmode="tel" autocomplete="tel-national" placeholder="5xx xxx xx xx"></div><p class="note" style="margin:4px 0 0">${t('phoneNote')}</p></div>` : ''}
       ${!state.acct.profile?.birthday ? `<div><label for="fb">${t('bday')}</label><input id="fb" type="date" max="${new Date().toISOString().slice(0, 10)}"><p class="note" style="margin:4px 0 0">${t('bdayNote')}</p></div>` : ''}
       ${isNew ? `<div><label for="fr">${t('refField')}</label><input id="fr" autocomplete="off" autocapitalize="characters" placeholder="ER100000" value="${esc(savedRef())}"><p class="note" id="frn" style="margin:4px 0 0"></p></div>` : ''}
       <label class="check"><input type="checkbox" id="fk"><span>${t('kvkk')}</span></label>
@@ -173,10 +194,12 @@ function renderRegister() {
     e.preventDefault();
     const nameVal = $('#fn')?.value.trim();
     if (isNew && (!nameVal || nameVal.length < 2)) { $('#re').textContent = errorText({ code: 'NAME_REQUIRED' }, state.lang); return; }
+    const phoneVal = isNew ? normPhone($('#fp').value) : null;
+    if (isNew && !phoneVal) { $('#re').textContent = errorText({ code: 'PHONE_INVALID' }, state.lang); return; }
     if (!$('#fk').checked) { $('#re').textContent = errorText({ code: 'KVKK_REQUIRED' }, state.lang); return; }
     busy($('#rf .btn'), async () => {
       try {
-        state.acct = await api.register({ name: nameVal, birthday: $('#fb')?.value, kvkk: true, marketing: $('#fi').checked, ref: fr?.value.trim().toUpperCase() });
+        state.acct = await api.register({ name: nameVal, phone: phoneVal, birthday: $('#fb')?.value, kvkk: true, marketing: $('#fi').checked, ref: fr?.value.trim().toUpperCase() });
         try { localStorage.removeItem('elio-ref'); } catch { /* ignore */ }
         renderApp();
       } catch (err) { $('#re').textContent = errorText(err, state.lang); }
@@ -212,15 +235,49 @@ const bdayAhead = (b) => { if (!b) return false; const n = new Date(), [, m, d] 
   if (diff < -180) diff += 365; else if (diff > 180) diff -= 365;
   return diff > 0; };
 const tierKey = () => state.acct.membership?.tier?.key || 'NONE';
+
 function cardHtml() {
-  const a = state.acct, tier = a.membership.tier;
+  const a = state.acct, tier = a.membership?.tier;
   return `<button class="mcard tier-${tierKey()}" id="mc" aria-label="${t('tapQr')}">
     <div class="row" style="justify-content:space-between"><span class="w"><img src="${LOGO}" alt="">ELIO ROOM</span><span class="t">${esc((tier ? L(tier, 'name') : t('member')).toUpperCase())}</span></div>
     <div><div class="n">${esc(a.profile.full_name)}</div><div class="id">${esc(a.profile.member_id)}</div></div></button>`;
 }
 
+function ladder(m) {
+  return `<div class="ladder">${m.tiers.map((r) => {
+    const isNext = m.next && m.next.key === r.key, held = m.tier && (m.tier.key === r.key || Number(m.tier.min_spend) > Number(r.min_spend));
+    const st = r.passed ? 'ok' : r.missed ? 'missed' : isNext ? 'next' : '';
+    const right = r.passed ? t('giftWon', { d: day(r.gift_on, state.lang, { day: 'numeric', month: 'short' }) })
+      : r.missed ? t('missed') : r.deadline ? t('until2', { d: day(r.deadline, state.lang) }) : t('within', { m: r.period_months });
+    return `<div class="rung ${st}"><span class="dot tier-${esc(r.key)}"></span><div class="grow"><b>${esc(L(r, 'name'))}</b>${held ? ' ✓' : ''} <span class="note">${Number(r.min_spend) > 0 ? money(r.min_spend) : t('firstPay')}</span>
+      <div class="note">${esc(t('giftAt', { x: money(r.gift_target), g: money(r.gift_amount) }))}</div></div><span class="rs">${r.passed ? '✓ ' : ''}${esc(right)}</span></div>`;
+  }).join('')}</div>`;
+}
+
+function goalText(m) {
+  if (m.state === 'top') return t('top');
+  if (m.state === 'closed') return t('closed');
+  const n = m.next; if (!n) return '';
+  if (m.state === 'new') return t('bronzeFirst', { t: L(n, 'name') });
+  const line = n.kind === 'gift' ? t('toGift', { x: money(n.remaining), g: money(n.gift_amount) })
+    : `${t('toNext', { x: money(n.remaining), t: L(n, 'name') })} <span class="note">${esc(t('plusGift', { g: money(n.gift_amount) }))}</span>`;
+  return `${line}<span class="note" style="display:block;font-weight:600">${esc(t('byDay', { d: day(n.deadline, state.lang), n: n.days_left }))}</span>`;
+}
+
+function viewPending() {
+  const a = state.acct, first = a.profile.full_name.split(' ')[0];
+  screen.innerHTML = `
+    <div class="top"><span class="note">${t('hi')}, ${esc(first)}</span><button class="avatar" id="pfb" aria-label="${t('profile')}">${esc(first[0] || '?')}</button></div>
+    ${cardHtml()}<p class="note tap-hint">${t('tapQr')}</p>
+    <div class="card"><h3 style="margin:0 0 6px">${t('pendTitle')}</h3><p class="note" style="margin:0">${t('pendSub')}</p></div>
+    ${svcStrip()}`;
+  $('#mc').onclick = openQr; $('#pfb').onclick = openProfile;
+  $$('[data-group]').forEach((b) => (b.onclick = () => { state.tab = 'svc'; state.openGroup = b.dataset.group; renderApp(); }));
+}
+
 function viewHome() {
-  const a = state.acct, m = a.membership, tiers = m.tiers, max = tiers.at(-1)?.min_spend || 1;
+  if (state.acct.verified === false) return viewPending();
+  const a = state.acct, m = a.membership, tiers = m.tiers, max = Math.max(1, ...tiers.map((r) => Number(r.gift_target)));
   const pct = Math.min(100, (m.spend / max) * 100);
   const first = a.profile.full_name.split(' ')[0];
   const ap = a.appointments[0];
@@ -229,12 +286,14 @@ function viewHome() {
     ${cardHtml()}<p class="note tap-hint">${t('tapQr')}</p>
     ${a.gifts.some((g) => g.kind === 'birthday') ? `<button class="card bday" data-go="gifts"><b>${esc(t(bdayAhead(a.profile.birthday) ? 'bdaySoon' : 'bdayHi', { n: first }))}</b><span class="note">${t('bdaySub')}</span></button>` : ''}
     <div class="card">
-      <div class="row" style="justify-content:space-between"><span class="note">${t('spent', { w: m.window_months })}</span><span class="price">${money(m.spend)}</span></div>
+      <div class="row" style="justify-content:space-between"><span class="note">${t('spent')}</span><span class="price">${money(m.spend)}</span></div>
+      ${m.start ? `<div class="note" style="margin-top:2px">${esc(t('spentSince', { d: day(m.start, state.lang) }))}</div>` : ''}
       <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${m.spend}"><i style="width:${pct}%"></i></div>
-      <div class="ticks">${tiers.map((r) => `<span style="left:${(r.min_spend / max) * 100}%">${esc(L(r, 'name'))}</span>`).join('')}</div>
-      <p class="goal">${m.next ? esc(t('toNext', { x: money(m.next.remaining), t: L(m.next, 'name') })) : t('top')}</p>
+      <div class="ticks">${tiers.map((r) => `<span style="left:${(r.gift_target / max) * 100}%">${money(r.gift_target, { noSymbol: true })}</span>`).join('')}</div>
+      <p class="goal">${goalText(m)}</p>
+      ${ladder(m)}
     </div>
-    <div class="card" style="margin-top:12px"><h3>${t('perks')}</h3><p class="note" style="margin:0">${m.tier ? esc(L(m.tier, 'benefit')) : esc(t('noPerk', { t: L(tiers[0], 'name') }))}</p></div>
+    <div class="card" style="margin-top:12px"><h3>${t('perks')}</h3><p class="note" style="margin:0">${esc(t('perksBody', { m: m.gift_valid_months || 1 }))}</p></div>
     <div class="grid2" style="margin-top:12px">
       <div class="card"><span class="note">${t('credit')}</span><div class="price big-num">${money(a.credit)}</div></div>
       <button class="card" style="border:0;text-align:start" data-go="gifts"><span class="note">${t('gifts')}</span><div class="price big-num">${a.gifts.length}</div></button>
@@ -266,8 +325,9 @@ function viewAppts() {
   screen.innerHTML = `<h2>${t('appts')}</h2>
     ${link ? `<a class="btn gold block" href="${esc(link)}" target="_blank" rel="noopener" style="margin-bottom:16px">${t('book')}</a>` : ''}
     <h3>${t('upcoming')}</h3><div class="list">${a.appointments.map((x) => apptRow(x)).join('') || `<p class="empty card">${t('none')}</p>`}</div>
-    <h3 style="margin-top:20px">${t('visits')}</h3><div class="list">${a.visits.map((v) =>
-      `<div class="li"><div class="grow"><b>${esc(v.service || '—')}</b><div class="note">${esc(day(v.date, state.lang))}</div></div><span class="price">${money(v.amount)}</span></div>`).join('') || `<p class="empty card">${t('noVisits')}</p>`}</div>`;
+    <div class="row" style="justify-content:space-between;margin-top:20px"><h3 style="margin:0">${t('visits')}</h3>${a.visits.length && a.membership ? `<span class="note">${t('total')}: <b>${money(a.membership.spend)}</b></span>` : ''}</div>
+    <div class="list" style="margin-top:8px">${a.visits.map((v) =>
+      `<div class="li"><div class="grow"><b>${esc(v.refund ? t('refund') + (v.service ? ' · ' + v.service : '') : (v.service || '—'))}</b><div class="note">${esc(day(v.date, state.lang))}</div></div><span class="price"${v.refund ? ' style="color:var(--mute)"' : ''}>${money(v.amount)}</span></div>`).join('') || `<p class="empty card">${t('noVisits')}</p>`}</div>`;
 }
 
 // A category whose services are split (laser: Kadın / Erkek) first shows the two choices, then that side's list.
@@ -313,6 +373,7 @@ function viewGifts() {
   const link = `${location.origin}/?ref=${encodeURIComponent(r.code)}`;
   screen.innerHTML = `<h2>${t('giftsTitle')}</h2>
     <div class="list">${a.gifts.map((g) => `<div class="li"><span class="pill">${esc(t('kind_' + g.kind))}</span><div class="grow"><b>${esc(L(g, 'title'))}</b>${g.expires_on ? `<div class="note">${t('until')}: ${esc(day(g.expires_on, state.lang))}</div>` : ''}</div></div>`).join('') || `<p class="empty card">${t('noGift')}</p>`}</div>
+    ${(a.gift_history || []).length ? `<h3 style="margin-top:20px">${t('pastGifts')}</h3><div class="list">${a.gift_history.map((g) => `<div class="li" style="opacity:.75"><span class="pill">${esc(t('kind_' + g.kind))}</span><div class="grow"><b>${esc(L(g, 'title'))}</b><div class="note">${esc(t('g_' + g.state))}${g.at ? ' · ' + esc(day(g.at, state.lang)) : ''}${g.note ? ' · ' + esc(g.note) : ''}</div></div></div>`).join('')}</div>` : ''}
     ${r.enabled ? `<div class="card" style="margin-top:18px"><h3>${t('refTitle')}</h3><p class="note">${esc(t('refSub', { g: L(r, 'gift'), w: L(r, 'welcome') }))}</p>
       <div class="row" style="flex-wrap:nowrap"><div class="grow"><span class="note">${t('refCode')}</span><div style="font-size:20px;font-weight:800;letter-spacing:.06em">${esc(r.code)}</div></div><button class="btn ghost sm" id="cpr">${t('copy')}</button></div>
       <button class="btn gold block" id="shr" style="margin-top:12px">${t('share')}</button>
@@ -348,14 +409,21 @@ function openProfile() {
   const p = state.acct.profile;
   openSheet(`<div class="row" style="justify-content:space-between;margin-bottom:16px"><h2 style="margin:0">${t('profile')}</h2><button class="btn ghost sm" data-close>${t('close')}</button></div>
     <div class="card"><div style="font-size:22px;font-weight:800">${esc(p.full_name)}</div>
-      <div class="note">${esc(p.member_id)} · ${esc(prettyPhone(p.phone))}</div>
+      <div class="note">${esc(p.member_id)} · ${esc(prettyPhone(p.phone))}</div>${p.email ? `<div class="note">${esc(p.email)}</div>` : ''}
       <div class="note">${t('since')}: ${esc(day(p.member_since, state.lang))}${p.birthday ? ' · ' + esc(day(p.birthday, state.lang, { day: 'numeric', month: 'long' })) : ''}</div></div>
     <div class="card" style="margin-top:12px"><h3>${t('lang')}</h3><div class="seg" id="lg">
       <button data-l="tr" aria-pressed="${state.lang === 'tr'}">Türkçe</button><button data-l="en" aria-pressed="${state.lang === 'en'}">English</button></div></div>
     <div class="card" style="margin-top:12px"><h3>${t('notif')}</h3><p class="note" style="margin:0 0 10px">${t('remind')}</p>
       <label class="check"><input type="checkbox" id="mk" ${p.marketing_sms ? 'checked' : ''}><span>${t('mktShort')}</span></label></div>
     <div class="card" style="margin-top:12px"><div class="install"><img src="/assets/img/icon-192.png" alt=""><div><b>${t('install')}</b><div class="note">${t('installSub')}</div></div></div></div>
+    <details class="card" style="margin-top:12px"><summary class="link"><b>${t('changePw')}</b></summary>
+      <form id="cpw" class="stack" style="margin-top:10px" novalidate><input id="c1" type="password" autocomplete="new-password" placeholder="${t('password')}" aria-label="${t('password')}">
+        <input id="c2" type="password" autocomplete="new-password" placeholder="${t('password2')}" aria-label="${t('password2')}"><p class="err-text" id="ce"></p><button class="btn sm">${t('save')}</button></form></details>
     <button class="btn ghost block" id="lo" style="margin-top:16px">${t('logout')}</button>`);
+  $('#cpw').onsubmit = (e) => { e.preventDefault(); const a = $('#c1').value, b = $('#c2').value;
+    if (a.length < 8) { $('#ce').textContent = errorText({ code: 'PASSWORD_WEAK' }, state.lang); return; }
+    if (a !== b) { $('#ce').textContent = errorText({ code: 'PASSWORD_MISMATCH' }, state.lang); return; }
+    busy($('#cpw .btn'), async () => { try { await api.auth.changePassword(a); $('#cpw').reset(); $('#ce').textContent = ''; toast(t('pwSaved')); } catch (x) { $('#ce').textContent = errorText(x, state.lang); } }); };
   $('#lg').onclick = async (e) => {
     const b = e.target.closest('[data-l]'); if (!b) return;
     state.lang = b.dataset.l; localStorage.setItem('elio-lang', state.lang); document.documentElement.lang = state.lang;
@@ -366,7 +434,7 @@ function openProfile() {
     try { await api.setPreferences({ marketing: e.target.checked }); state.acct.profile.marketing_sms = e.target.checked; toast(t('saved')); }
     catch (err) { e.target.checked = !e.target.checked; fail(err); }
   };
-  $('#lo').onclick = async () => { await api.auth.signOut(); state.acct = null; state.tab = 'home'; sheet.hidden = true; renderPhone(); };
+  $('#lo').onclick = async () => { await api.auth.signOut(); state.acct = null; state.tab = 'home'; sheet.hidden = true; renderLogin('in'); };
 }
 
 // Refresh when the app comes back to the foreground (e.g. after a visit was imported)

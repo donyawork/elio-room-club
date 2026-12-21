@@ -46,7 +46,7 @@
 .tier-ed textarea { min-height: 0; resize: vertical; line-height: 1.4; overflow: hidden; }
 .tier-ed .chk { display: inline-flex; align-items: center; gap: 8px; margin: 0; white-space: nowrap; }
 .tier-ed .chk input { width: 22px; min-height: 0; }
-.tier-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tier-nums { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 
 /* Service editor: one block per service, names never cut off */
 .svc-list { display: grid; gap: 0; padding-bottom: 14px; }
