@@ -76,3 +76,16 @@
 .rung.ok .rs { color: var(--olive); }
 .rung.missed { opacity: .55; }
 .rung.next .rs { color: var(--ink); }
+
+/* Small install icon (install.js) */
+.ins-host { position: relative; }
+.ins-host > .ins-wrap { position: absolute; top: 10px; right: 0; }
+.top-r { display: flex; align-items: center; gap: 8px; }
+.ins-wrap { position: relative; display: inline-flex; }
+.ins-btn { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); color: var(--acc);
+  display: inline-grid; place-items: center; padding: 0; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.ins-btn:active { transform: scale(.94); }
+.ins-tip { position: absolute; top: calc(100% + 10px); right: -6px; z-index: 30; width: min(250px, 78vw); text-align: left;
+  background: var(--ink); color: var(--bg); font-size: 13px; line-height: 1.5; padding: 10px 12px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.ins-tip::before { content: ''; position: absolute; top: -5px; right: 18px; width: 10px; height: 10px; background: inherit; transform: rotate(45deg); }
+.ins-share { vertical-align: -2px; margin: 0 1px; }
