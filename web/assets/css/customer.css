@@ -89,3 +89,6 @@
   background: var(--ink); color: var(--bg); font-size: 13px; line-height: 1.5; padding: 10px 12px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
 .ins-tip::before { content: ''; position: absolute; top: -5px; right: 18px; width: 10px; height: 10px; background: inherit; transform: rotate(45deg); }
 .ins-share { vertical-align: -2px; margin: 0 1px; }
+.ins-pulse { animation: insPulse 1.6s ease-out 4; }
+@keyframes insPulse { 0% { box-shadow: 0 0 0 0 rgba(148,116,63,.55); } 100% { box-shadow: 0 0 0 12px rgba(148,116,63,0); } }
+@media (prefers-reduced-motion: reduce) { .ins-pulse { animation: none; } }

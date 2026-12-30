@@ -1,38 +1,43 @@
 // Small "install the app" icon for the customer app.
 // Android / desktop Chrome: opens the browser's own install dialog.
 // iPhone Safari: shows a short "Share > Add to Home Screen" hint.
-// Inside Instagram / Facebook / other in-app browsers: suggests opening in Safari / Chrome.
+// Inside Instagram / Facebook / other in-app browsers: one tap opens the page in Chrome (Android)
+// or Safari (iPhone, iOS 17+); a short hint is shown as a fallback.
 // Hidden when the app is already running from the home screen.
 
 const ua = navigator.userAgent;
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 const isAndroid = /Android/.test(ua);
-const inApp = /FBAN|FBAV|Instagram|Line\/|Snapchat|TikTok|; wv\)/.test(ua);
+const inApp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|Snapchat|TikTok|musical_ly|LinkedInApp|Pinterest|Twitter|; wv\)/.test(ua);
+const fromIntent = new URLSearchParams(location.search).has('install');
 
 const TXT = {
   tr: {
     label: 'Uygulamayı yükle',
     ios: 'Ana ekrana eklemek için: alttaki <b>Paylaş</b> __SHARE__ düğmesine, sonra <b>Ana Ekrana Ekle</b>’ye dokunun.',
-    inAppIOS: 'Yüklemek için bu sayfayı <b>Safari</b>’de açın (sağ üstteki ••• menüsü).',
-    inAppAndroid: 'Yüklemek için bu sayfayı <b>Chrome</b>’da açın (sağ üstteki ⋮ menüsü).',
+    inAppIOS: 'Safari açılmadıysa: sağ üstteki <b>•••</b> menüsünden <b>Safari’de Aç</b>’ı seçin, sonra bu simgeye tekrar dokunun.',
+    inAppAndroid: 'Chrome açılmadıysa: sağ üstteki <b>⋮</b> menüsünden <b>Chrome’da aç</b>’ı seçin, sonra bu simgeye tekrar dokunun.',
+    android: 'Yüklemek için: sağ üstteki <b>⋮</b> menüsünden <b>Uygulamayı yükle</b> veya <b>Ana ekrana ekle</b>’ye dokunun.',
   },
   en: {
     label: 'Install the app',
     ios: 'To add to your home screen: tap <b>Share</b> __SHARE__ below, then <b>Add to Home Screen</b>.',
-    inAppIOS: 'To install, open this page in <b>Safari</b> (the ••• menu at the top).',
-    inAppAndroid: 'To install, open this page in <b>Chrome</b> (the ⋮ menu at the top).',
+    inAppIOS: 'If Safari didn’t open: choose <b>Open in Safari</b> from the <b>•••</b> menu at the top, then tap this icon again.',
+    inAppAndroid: 'If Chrome didn’t open: choose <b>Open in Chrome</b> from the <b>⋮</b> menu at the top, then tap this icon again.',
+    android: 'To install: tap the <b>⋮</b> menu at the top, then <b>Install app</b> or <b>Add to Home screen</b>.',
   },
 };
 const SHARE = '<svg class="ins-share" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg>';
 const tx = (k) => { const l = (() => { try { return localStorage.getItem('elio-lang'); } catch { return 'tr'; } })(); return (TXT[l] || TXT.tr)[k].replace('__SHARE__', SHARE); };
 
 let deferred = null;          // Chrome's saved install prompt
-let mode = null;              // 'prompt' | 'ios' | 'inAppIOS' | 'inAppAndroid'
+let mode = null;              // 'prompt' | 'ios' | 'android' | 'inAppIOS' | 'inAppAndroid'
 
 if (!standalone) {
   if (inApp) mode = isIOS ? 'inAppIOS' : (isAndroid ? 'inAppAndroid' : null);
   else if (isIOS) mode = 'ios';
+  else if (isAndroid) mode = 'android';   // replaced by 'prompt' as soon as Chrome offers its install dialog
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; mode = 'prompt'; place(); });
   addEventListener('appinstalled', () => { deferred = null; mode = null; remove(); });
 }
@@ -59,6 +64,15 @@ async function onClick(e) {
     deferred.prompt();
     const { outcome } = await deferred.userChoice;
     if (outcome === 'accepted') { deferred = null; mode = null; remove(); }
+  } else if (mode === 'inAppAndroid') {
+    openTip(e.currentTarget);
+    // Opens this page in Chrome; if Chrome is missing, the system falls back to the same address.
+    const u = new URL(location.href); u.searchParams.set('install', '1');
+    location.href = `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u.href)};end`;
+  } else if (mode === 'inAppIOS') {
+    openTip(e.currentTarget);
+    const u = new URL(location.href); u.searchParams.set('install', '1');
+    location.href = 'x-safari-' + u.href;   // iOS 17+: opens the page in Safari
   } else openTip(e.currentTarget);
 }
 
@@ -76,6 +90,7 @@ function place() {
   btn.setAttribute('aria-label', tx('label'));
   btn.innerHTML = ICON;
   btn.onclick = onClick;
+  if (fromIntent) btn.classList.add('ins-pulse');
   const box = document.createElement('span');
   box.className = 'ins-wrap';
   box.appendChild(btn);
